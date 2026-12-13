@@ -2032,7 +2032,7 @@ export function App() {
           }
           className={`${
             mobileTab === 'map' ? 'hidden md:flex' : 'flex'
-          } relative z-10 min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-white/85 backdrop-blur-xl dark:bg-[#0B0B0C]/88 md:pointer-events-auto md:mb-4 md:ml-4 md:mt-2.5 md:w-[410px] md:rounded-2xl md:border md:border-slate-200/90 md:shadow-[0_18px_50px_rgba(0,0,0,0.65)] dark:md:border-[#32CD32]/25 xl:w-[445px]`}
+          } relative z-10 min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-white/95 dark:bg-[#0B0B0C]/95 md:pointer-events-auto md:mb-4 md:ml-4 md:mt-2.5 md:w-[410px] md:rounded-2xl md:border md:border-slate-200/90 md:shadow-[0_18px_50px_rgba(0,0,0,0.65)] dark:md:border-[#32CD32]/25 xl:w-[445px]`}
         >
           {/* Tablet Switch Header (md..lg where desktop Sidebar rail is hidden) */}
           <div className="hidden grid-cols-2 gap-1 border-b border-slate-200/80 bg-slate-50/80 p-1.5 dark:border-[#32CD32]/15 dark:bg-[#0B0B0C]/90 md:grid lg:hidden">

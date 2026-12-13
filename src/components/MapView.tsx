@@ -166,7 +166,14 @@ function createCalloutGroupOverlay(
     private candidates: PlaceResult[] = [];
     private selectedId: string | null = null;
     private isDark = true;
-    private items: Array<{ place: PlaceResult; el: HTMLButtonElement }> = [];
+    private items: Array<{
+      place: PlaceResult;
+      latLng: google.maps.LatLng;
+      el: HTMLButtonElement;
+    }> = [];
+    private mapWidth = mapEl.clientWidth || 800;
+    private mapHeight = mapEl.clientHeight || 600;
+    private resizeObserver: ResizeObserver | null = null;
 
     override onAdd(): void {
       const div = document.createElement('div');
@@ -175,10 +182,22 @@ function createCalloutGroupOverlay(
       div.style.pointerEvents = 'none';
       this.container = div;
       this.getPanes()?.overlayMouseTarget.appendChild(div);
+      if (typeof ResizeObserver !== 'undefined') {
+        this.resizeObserver = new ResizeObserver((entries) => {
+          const rect = entries[0]?.contentRect;
+          if (rect) {
+            this.mapWidth = rect.width || 800;
+            this.mapHeight = rect.height || 600;
+          }
+        });
+        this.resizeObserver.observe(mapEl);
+      }
       this.rebuildNodes();
     }
 
     override onRemove(): void {
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = null;
       this.items = [];
       if (this.container?.parentNode) {
         this.container.parentNode.removeChild(this.container);
@@ -209,19 +228,20 @@ function createCalloutGroupOverlay(
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.style.position = 'absolute';
+        btn.style.left = '0';
+        btn.style.top = '0';
         btn.style.pointerEvents = 'auto';
-        btn.style.transform = 'translate(-50%, calc(-100% - 36px))';
-        btn.style.display = 'none';
+        btn.style.display = 'inline-flex';
+        btn.style.visibility = 'hidden';
+        btn.style.willChange = 'transform';
         btn.style.alignItems = 'center';
         btn.style.gap = '7px';
         btn.style.padding = '5px 10px 5px 6px';
         btn.style.borderRadius = '13px';
-        btn.style.backdropFilter = 'blur(14px)';
         btn.style.cursor = 'pointer';
-        btn.style.transition = 'border-color 150ms ease, box-shadow 150ms ease';
         btn.style.background = this.isDark
-          ? 'rgba(11, 11, 12, 0.92)'
-          : 'rgba(255, 255, 255, 0.94)';
+          ? 'rgba(11, 11, 12, 0.95)'
+          : 'rgba(255, 255, 255, 0.96)';
         btn.style.border = isSel
           ? '1.5px solid #32CD32'
           : this.isDark
@@ -281,7 +301,11 @@ function createCalloutGroupOverlay(
         });
 
         this.container.appendChild(btn);
-        this.items.push({ place, el: btn });
+        this.items.push({
+          place,
+          latLng: new gmaps.LatLng(place.lat, place.lon),
+          el: btn,
+        });
       }
     }
 
@@ -291,23 +315,19 @@ function createCalloutGroupOverlay(
 
       const isDesktop =
         typeof window !== 'undefined' && window.innerWidth >= 768;
-      const mapWidth = mapEl.clientWidth || 800;
-      const mapHeight = mapEl.clientHeight || 600;
+      const minX = isDesktop ? 465 : 70;
+      const maxX = this.mapWidth - 90;
+      const minY = 66;
+      const maxY = this.mapHeight - 36;
       const placed: Array<{ x: number; y: number }> = [];
 
-      for (const { place, el } of this.items) {
-        const latLng = new gmaps.LatLng(place.lat, place.lon);
+      for (const { latLng, el } of this.items) {
         const divPt = projection.fromLatLngToDivPixel(latLng);
         const containerPt = projection.fromLatLngToContainerPixel(latLng);
         if (!divPt || !containerPt) {
-          el.style.display = 'none';
+          el.style.visibility = 'hidden';
           continue;
         }
-
-        const minX = isDesktop ? 465 : 70;
-        const maxX = mapWidth - 90;
-        const minY = 66;
-        const maxY = mapHeight - 36;
 
         if (
           containerPt.x < minX ||
@@ -315,7 +335,7 @@ function createCalloutGroupOverlay(
           containerPt.y < minY ||
           containerPt.y > maxY
         ) {
-          el.style.display = 'none';
+          el.style.visibility = 'hidden';
           continue;
         }
 
@@ -325,14 +345,13 @@ function createCalloutGroupOverlay(
             Math.abs(p.y - containerPt.y) < 58,
         );
         if (overlaps) {
-          el.style.display = 'none';
+          el.style.visibility = 'hidden';
           continue;
         }
 
         placed.push({ x: containerPt.x, y: containerPt.y });
-        el.style.left = `${divPt.x}px`;
-        el.style.top = `${divPt.y}px`;
-        el.style.display = 'inline-flex';
+        el.style.transform = `translate3d(${Math.round(divPt.x)}px, ${Math.round(divPt.y)}px, 0) translate(-50%, calc(-100% - 36px))`;
+        el.style.visibility = 'visible';
       }
     }
   }
@@ -367,6 +386,7 @@ export function MapView({
 
   const onSelectPlaceRef = useRef(onSelectPlace);
   const onOpenDetailsRef = useRef(onOpenDetails);
+  const themeRef = useRef(theme);
 
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
@@ -376,6 +396,10 @@ export function MapView({
     onSelectPlaceRef.current = onSelectPlace;
     onOpenDetailsRef.current = onOpenDetails;
   }, [onSelectPlace, onOpenDetails]);
+
+  useEffect(() => {
+    themeRef.current = theme;
+  }, [theme]);
 
   // Initialize Google Map
   useEffect(() => {
@@ -393,6 +417,8 @@ export function MapView({
           center: DEFAULT_CENTER,
           zoom: 12,
           styles: theme === 'dark' ? DARK_NAVY_MAP_STYLES : null,
+          gestureHandling: 'greedy',
+          clickableIcons: false,
           mapTypeControl: false,
           streetViewControl: false,
           fullscreenControl: false,
@@ -586,7 +612,7 @@ export function MapView({
 
       marker.addListener('click', () => {
         infoWindowRef.current?.setContent(
-          buildInfoWindowHtml(place, theme === 'dark'),
+          buildInfoWindowHtml(place, themeRef.current === 'dark'),
         );
         infoWindowRef.current?.open({ map, anchor: marker });
         onSelectPlaceRef.current(place);
@@ -603,7 +629,7 @@ export function MapView({
     if (hasBounds && places.length > 0) {
       map.fitBounds(bounds, getDesktopBoundsPadding());
     }
-  }, [places, centerLocation, mapReady, theme]);
+  }, [places, centerLocation, mapReady]);
 
   // Update floating non-overlapping glass callout badges on the map
   useEffect(() => {
@@ -813,7 +839,7 @@ export function MapView({
       {/* Active Location Pill (right beside Compass on desktop so CategoryStrip stays clear) */}
       {centerLocation && (
         <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2 md:left-auto md:right-16 md:top-3.5">
-          <div className="pointer-events-auto inline-flex max-w-[230px] items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-lg backdrop-blur-md dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92 dark:text-slate-100 sm:max-w-xs">
+          <div className="pointer-events-auto inline-flex max-w-[230px] items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-lg dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/95 dark:text-slate-100 sm:max-w-xs">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-[#32CD32]" />
             <span className="truncate">{centerLocation.label}</span>
           </div>
@@ -827,7 +853,7 @@ export function MapView({
           onClick={handleResetNorth}
           title="Reset compass orientation"
           aria-label="Reset compass north"
-          className="absolute right-3.5 top-3.5 z-20 flex h-10 w-10 flex-col items-center justify-center rounded-full border border-slate-200/90 bg-white/95 shadow-lg backdrop-blur-md transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92"
+          className="absolute right-3.5 top-3.5 z-20 flex h-10 w-10 flex-col items-center justify-center rounded-full border border-slate-200/90 bg-white/95 shadow-lg transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/95"
         >
           <span className="text-[9px] leading-none font-extrabold text-slate-800 dark:text-slate-100">
             N
@@ -853,16 +879,16 @@ export function MapView({
             onClick={handleToggle3D}
             aria-pressed={is3DMode}
             aria-label="Toggle 3D tilt view"
-            className={`flex h-9 w-9 items-center justify-center rounded-xl border text-[11px] font-bold shadow-lg backdrop-blur-md transition focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 ${
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border text-[11px] font-bold shadow-lg transition focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 ${
               is3DMode
                 ? 'border-[#32CD32] bg-[#32CD32] text-[#0B0B0C]'
-                : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92 dark:text-[#32CD32] dark:hover:bg-[#141518]'
+                : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/95 dark:text-[#32CD32] dark:hover:bg-[#141518]'
             }`}
           >
             3D
           </button>
 
-          <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white/95 shadow-lg backdrop-blur-md dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92">
+          <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white/95 shadow-lg dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/95">
             <button
               type="button"
               onClick={handleZoomIn}
@@ -887,7 +913,7 @@ export function MapView({
               onClick={handleRecenter}
               title="Re-center map on search location"
               aria-label="Re-center map on search location"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-white/95 text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92 dark:text-[#32CD32] dark:hover:bg-[#141518]"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-white/95 text-slate-700 shadow-lg transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/95 dark:text-[#32CD32] dark:hover:bg-[#141518]"
             >
               <Crosshair className="h-4 w-4" />
             </button>
@@ -901,7 +927,7 @@ export function MapView({
           type="button"
           onClick={handleToggle3D}
           aria-pressed={is3DMode}
-          className="absolute bottom-6 right-3.5 z-20 inline-flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/95 px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xl backdrop-blur-xl transition hover:border-[#32CD32]/60 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92 dark:text-white"
+          className="absolute bottom-6 right-3.5 z-20 inline-flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/95 px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xl transition hover:border-[#32CD32]/60 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/95 dark:text-white"
         >
           <Box className="h-4 w-4 text-emerald-600 dark:text-[#32CD32]" />
           <span>View in 3D</span>
