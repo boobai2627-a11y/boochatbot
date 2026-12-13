@@ -22,7 +22,11 @@ interface MapViewProps {
   onOpenDetails: (place: PlaceResult) => void;
 }
 
-const DEFAULT_CENTER: [number, number] = [11.7384, 78.9639];
+const DEFAULT_CENTER: [number, number] = [11.1271, 78.6569]; // Tamil Nadu center
+const TAMIL_NADU_BOUNDS: L.LatLngBoundsExpression = [
+  [8.08, 76.23],
+  [13.56, 80.35],
+];
 
 const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const OSM_TILE_ATTR =
@@ -174,13 +178,23 @@ export function MapView({
 
     const map = L.map(container, {
       center: DEFAULT_CENTER,
-      zoom: 12,
+      zoom: 7,
       zoomControl: false,
       preferCanvas: true,
       zoomSnap: 0.5,
       wheelPxPerZoomLevel: 60,
       inertia: true,
     });
+
+    const initialPadding =
+      typeof window !== 'undefined' && window.innerWidth >= 768
+        ? {
+            paddingTopLeft: [460, 72] as [number, number],
+            paddingBottomRight: [40, 40] as [number, number],
+            animate: false,
+          }
+        : { padding: [24, 24] as [number, number], animate: false };
+    map.fitBounds(TAMIL_NADU_BOUNDS, initialPadding);
 
     const tileLayer = L.tileLayer(OSM_TILE_URL, {
       maxZoom: 19,
@@ -245,7 +259,18 @@ export function MapView({
     centerMarkerRef.current = null;
     radiusCircleRef.current = null;
 
-    if (!centerLocation) return;
+    if (!centerLocation) {
+      const overviewPadding =
+        typeof window !== 'undefined' && window.innerWidth >= 768
+          ? {
+              paddingTopLeft: [460, 72] as [number, number],
+              paddingBottomRight: [40, 40] as [number, number],
+              animate: false,
+            }
+          : { padding: [24, 24] as [number, number], animate: false };
+      map.fitBounds(TAMIL_NADU_BOUNDS, overviewPadding);
+      return;
+    }
 
     const pos: [number, number] = [centerLocation.lat, centerLocation.lon];
     const isLiveUser = centerLocation.source === 'geolocation';
@@ -428,7 +453,19 @@ export function MapView({
 
   const handleRecenter = () => {
     const map = mapRef.current;
-    if (!map || !centerLocation) return;
+    if (!map) return;
+    if (!centerLocation) {
+      const overviewPadding =
+        typeof window !== 'undefined' && window.innerWidth >= 768
+          ? {
+              paddingTopLeft: [460, 72] as [number, number],
+              paddingBottomRight: [40, 40] as [number, number],
+              animate: true,
+            }
+          : { padding: [24, 24] as [number, number], animate: true };
+      map.fitBounds(TAMIL_NADU_BOUNDS, overviewPadding);
+      return;
+    }
     if (radiusCircleRef.current) {
       map.fitBounds(radiusCircleRef.current.getBounds(), getBoundsPadding());
       return;
@@ -453,15 +490,15 @@ export function MapView({
         aria-label="Interactive OpenStreetMap showing searched location and nearby businesses"
       />
 
-      {/* Active Location Pill (clear of floating panel on desktop) */}
-      {centerLocation && (
-        <div className="pointer-events-none absolute left-3 top-3 z-[400] flex items-center gap-2 md:left-auto md:right-16 md:top-3.5">
-          <div className="pointer-events-auto inline-flex max-w-[230px] items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-lg dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/95 dark:text-slate-100 sm:max-w-xs">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-[#32CD32]" />
-            <span className="truncate">{centerLocation.label}</span>
-          </div>
+      {/* Active Location Pill (shows Tamil Nadu overview by default, or active town) */}
+      <div className="pointer-events-none absolute left-3 top-3 z-[400] flex items-center gap-2 md:left-auto md:right-16 md:top-3.5">
+        <div className="pointer-events-auto inline-flex max-w-[230px] items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-lg dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/95 dark:text-slate-100 sm:max-w-xs">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-[#32CD32]" />
+          <span className="truncate">
+            {centerLocation ? centerLocation.label : 'Tamil Nadu, India'}
+          </span>
         </div>
-      )}
+      </div>
 
       {/* Top-Right Compass N Indicator (Re-centers North/View) */}
       <button

@@ -195,6 +195,8 @@ async function searchPhotonFallback(
     q: query,
     limit: String(limit),
     lang: 'en',
+    lat: '11.1271',
+    lon: '78.6569',
   });
   const res = await fetchJsonWithTimeout<{ features?: PhotonFeature[] }>(
     `https://photon.komoot.io/api/?${params.toString()}`,
