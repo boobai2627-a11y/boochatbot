@@ -281,15 +281,12 @@ export async function searchLocations(
         displayName: item.display_name,
         type: item.type || item.class || 'place',
       }));
-    } else if (nomRes.status === 429) {
+    } else {
       suggestions = await searchPhotonFallback(
         isPin ? `${trimmed}, India` : trimmed,
         limit,
         signal,
       );
-    } else if (isPin) {
-      // Fallback PIN query with country name in free text if structured postalcode returned empty
-      suggestions = await searchPhotonFallback(`${trimmed}, India`, limit, signal);
     }
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {

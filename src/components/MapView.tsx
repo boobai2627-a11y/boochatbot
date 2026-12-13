@@ -24,14 +24,9 @@ interface MapViewProps {
 
 const DEFAULT_CENTER: [number, number] = [11.7384, 78.9639];
 
-const LIGHT_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const LIGHT_TILE_ATTR =
+const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_TILE_ATTR =
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
-
-const DARK_TILE_URL =
-  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const DARK_TILE_ATTR =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>';
 
 function escapeHtml(value: string): string {
   return value
@@ -187,10 +182,9 @@ export function MapView({
       inertia: true,
     });
 
-    const isDark = themeRef.current === 'dark';
-    const tileLayer = L.tileLayer(isDark ? DARK_TILE_URL : LIGHT_TILE_URL, {
+    const tileLayer = L.tileLayer(OSM_TILE_URL, {
       maxZoom: 19,
-      attribution: isDark ? DARK_TILE_ATTR : LIGHT_TILE_ATTR,
+      attribution: OSM_TILE_ATTR,
     }).addTo(map);
 
     const markersLayer = L.layerGroup().addTo(map);
@@ -238,18 +232,8 @@ export function MapView({
     };
   }, []);
 
-  // Switch OpenStreetMap / CARTO Dark Matter tiles smoothly on theme change
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapReady) return;
-
-    tileLayerRef.current?.remove();
-    const isDark = theme === 'dark';
-    tileLayerRef.current = L.tileLayer(isDark ? DARK_TILE_URL : LIGHT_TILE_URL, {
-      maxZoom: 19,
-      attribution: isDark ? DARK_TILE_ATTR : LIGHT_TILE_ATTR,
-    }).addTo(map);
-  }, [theme, mapReady]);
+    // Dark/Light map styling is handled instantaneously via CSS `.dark .leaflet-tile-pane`
+    // without swapping or re-downloading OpenStreetMap tiles.
 
   // Update search center & radius circle
   useEffect(() => {

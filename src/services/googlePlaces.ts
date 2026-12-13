@@ -26,6 +26,7 @@ interface OverpassElement {
 interface OverpassResponse {
   elements?: OverpassElement[];
   remark?: string;
+  error?: string;
 }
 
 export interface DrivingTravelInfo {
@@ -34,9 +35,9 @@ export interface DrivingTravelInfo {
 }
 
 const OVERPASS_ENDPOINTS = [
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
 
 const resultsCache = new Map<string, { timestamp: number; places: PlaceResult[] }>();
@@ -388,6 +389,10 @@ export async function fetchNearbyPlaces(params: {
       }
 
       const data = (await response.json()) as OverpassResponse;
+      if (data.error) {
+        lastError = new ServiceRequestError(data.error, 'RATE_LIMIT');
+        continue;
+      }
       if (data.remark && /timed out|memory/i.test(data.remark)) {
         lastError = new ServiceRequestError(
           'Overpass query timed out on server. Try a smaller radius.',
