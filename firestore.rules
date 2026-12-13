@@ -1,0 +1,204 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (NearMe AI — Firebase Project: chatbot-bac3c)
+// ===============================================================
+//
+// 1. Collection: users/{uid}
+//    Fields:
+//      - uid: string (required, immutable, == uid)
+//      - name: string (required, 1..80 chars)
+//      - email: string (optional/empty, <= 160 chars)
+//      - phone: string (optional/empty, <= 24 chars)
+//      - theme: string (optional, 'light' | 'dark')
+//      - defaultRadiusMeters: number (optional, 200..20000)
+//      - createdAt: number (required, immutable)
+//      - updatedAt: number (required)
+//
+// 2. Subcollection: users/{uid}/favorites/{placeId}
+//    Fields: PlaceResult fields + savedAt (number)
+//
+// 3. Subcollection: users/{uid}/recentSearches/{searchId}
+//    Fields: id, query, location, categoryId, radiusMeters, timestamp
+//
+// 4. Subcollection: users/{uid}/chatMessages/{messageId}
+//    Fields: id, role ('user' | 'assistant'), text, timestamp, placesPreview, suggestions, isError
+//
+// 5. Collection: shares/{shareId}
+//    Fields:
+//      - ownerUid: string (required, immutable, == creator auth.uid)
+//      - ownerName: string (required, immutable, 1..80 chars)
+//      - inviteePhone: string (required, immutable, 10..20 chars)
+//      - acceptedInviteeUid: string | null
+//      - acceptedInviteeName: string | null
+//      - duration: string ('15m' | '1h' | 'until_stopped', immutable)
+//      - status: string ('pending_acceptance' | 'accepted_active' | 'declined' | 'expired' | 'stopped')
+//      - createdAt: number (required, immutable)
+//      - expiresAt: number | null
+//      - lastUpdatedAt: number | null
+//      - coords: map { lat, lon, accuracyMeters } | null
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone',
+          'theme', 'defaultRadiusMeters',
+          'createdAt', 'updatedAt'
+        ])
+        && (!('uid' in data) || data.uid == uid)
+        && (!('name' in data) || (data.name is string && data.name.size() >= 1 && data.name.size() <= 80))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && (!('theme' in data) || data.theme in ['light', 'dark'])
+        && (!('defaultRadiusMeters' in data) || (data.defaultRadiusMeters is number && data.defaultRadiusMeters >= 200 && data.defaultRadiusMeters <= 20000))
+        && (!('createdAt' in data) || data.createdAt is number)
+        && data.updatedAt is number;
+    }
+
+    function isValidCoords(coords) {
+      return coords == null || (
+        coords is map
+        && coords.keys().hasOnly(['lat', 'lon', 'accuracyMeters'])
+        && coords.lat is number && coords.lat >= -90 && coords.lat <= 90
+        && coords.lon is number && coords.lon >= -180 && coords.lon <= 180
+        && (coords.accuracyMeters == null || coords.accuracyMeters is number)
+      );
+    }
+
+    function isValidShareDoc(data) {
+      return data.keys().hasOnly([
+          'ownerUid', 'ownerName', 'inviteePhone',
+          'acceptedInviteeUid', 'acceptedInviteeName',
+          'duration', 'status', 'createdAt', 'expiresAt',
+          'lastUpdatedAt', 'coords'
+        ])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.inviteePhone is string && data.inviteePhone.size() >= 10 && data.inviteePhone.size() <= 20
+        && (data.acceptedInviteeUid == null || (data.acceptedInviteeUid is string && data.acceptedInviteeUid.size() <= 128))
+        && (data.acceptedInviteeName == null || (data.acceptedInviteeName is string && data.acceptedInviteeName.size() <= 80))
+        && data.duration in ['15m', '1h', 'until_stopped']
+        && data.status in ['pending_acceptance', 'accepted_active', 'declined', 'expired', 'stopped']
+        && data.createdAt is number
+        && (data.expiresAt == null || data.expiresAt is number)
+        && (data.lastUpdatedAt == null || data.lastUpdatedAt is number)
+        && isValidCoords(data.coords);
+    }
+
+    function shareImmutableFieldsUnchanged() {
+      return request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.ownerName == resource.data.ownerName
+        && request.resource.data.inviteePhone == resource.data.inviteePhone
+        && request.resource.data.duration == resource.data.duration
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // Private user profiles & preferences (no public or cross-user reads)
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.name is string
+        && request.resource.data.createdAt is number
+        && isValidUserProfile(request.resource.data, uid);
+      allow update: if isOwner(uid)
+        && isValidUserProfile(request.resource.data, uid)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+
+      match /favorites/{placeId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.id is string
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 200;
+      }
+
+      match /recentSearches/{searchId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.id is string
+          && request.resource.data.query is string
+          && request.resource.data.query.size() <= 250;
+      }
+
+      match /chatMessages/{messageId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly([
+            'id', 'role', 'text', 'timestamp',
+            'placesPreview', 'suggestions', 'isError'
+          ])
+          && request.resource.data.id is string
+          && request.resource.data.role in ['user', 'assistant']
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 4000
+          && request.resource.data.timestamp is number;
+      }
+    }
+
+    // Consent-based live location shares
+    match /shares/{shareId} {
+      allow list: if false;
+
+      allow get: if isAuthenticated() && (
+        resource.data.status == 'pending_acceptance'
+        || resource.data.ownerUid == request.auth.uid
+        || resource.data.acceptedInviteeUid == request.auth.uid
+      );
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.acceptedInviteeUid == null
+        && request.resource.data.status == 'pending_acceptance'
+        && request.resource.data.coords == null
+        && isValidShareDoc(request.resource.data);
+
+      allow update: if isAuthenticated()
+        && isValidShareDoc(request.resource.data)
+        && shareImmutableFieldsUnchanged()
+        && (
+          (
+            resource.data.status == 'pending_acceptance'
+            && request.auth.uid != resource.data.ownerUid
+            && request.resource.data.status == 'accepted_active'
+            && request.resource.data.acceptedInviteeUid == request.auth.uid
+            && request.resource.data.coords == null
+          )
+          || (
+            resource.data.status == 'pending_acceptance'
+            && request.auth.uid != resource.data.ownerUid
+            && request.resource.data.status == 'declined'
+            && request.resource.data.coords == null
+          )
+          || (
+            resource.data.status == 'accepted_active'
+            && request.auth.uid == resource.data.acceptedInviteeUid
+            && request.resource.data.acceptedInviteeUid == resource.data.acceptedInviteeUid
+            && request.resource.data.status == 'accepted_active'
+          )
+          || (
+            (request.auth.uid == resource.data.ownerUid || request.auth.uid == resource.data.acceptedInviteeUid)
+            && request.resource.data.status in ['stopped', 'expired']
+            && request.resource.data.coords == null
+          )
+        );
+    }
+  }
+}
