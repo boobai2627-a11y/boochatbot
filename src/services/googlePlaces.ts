@@ -100,6 +100,45 @@ export function buildPlacePhotoUrl(
   )}`;
 }
 
+const placePhotosCache = new Map<string, PlacePhoto[]>();
+
+export async function fetchPlacePhotosById(
+  placeId: string,
+  signal?: AbortSignal,
+): Promise<PlacePhoto[]> {
+  if (!placeId || !ENV_CONFIG.googleMapsApiKey) return [];
+  const cached = placePhotosCache.get(placeId);
+  if (cached) return cached;
+
+  try {
+    const response = await fetch(
+      `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
+      {
+        headers: {
+          'X-Goog-Api-Key': ENV_CONFIG.googleMapsApiKey,
+          'X-Goog-FieldMask': 'id,photos',
+        },
+        signal,
+      },
+    );
+    if (!response.ok) return [];
+    const data = (await response.json()) as { photos?: GooglePlacePhotoRaw[] };
+    const photos: PlacePhoto[] = (data.photos ?? [])
+      .filter((ph) => Boolean(ph.name))
+      .slice(0, 6)
+      .map((ph) => ({
+        name: ph.name,
+        widthPx: ph.widthPx,
+        heightPx: ph.heightPx,
+        attribution: ph.authorAttributions?.[0]?.displayName ?? null,
+      }));
+    placePhotosCache.set(placeId, photos);
+    return photos;
+  } catch {
+    return [];
+  }
+}
+
 function mapGoogleTypesToCategory(
   types: string[],
   primaryType: string | undefined,

@@ -181,7 +181,7 @@ export function Header({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl dark:border-teal-400/15 dark:bg-[#071318]/80">
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl dark:border-[#32CD32]/20 dark:bg-[#0B0B0C]/90">
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 sm:px-5">
         {/* Compact Brand / Mobile Menu (Desktop brand lives in Sidebar rail) */}
         <div className="flex shrink-0 items-center gap-2 lg:hidden">
@@ -190,13 +190,13 @@ export function Header({
               type="button"
               onClick={onOpenMobileMenu}
               aria-label="Open navigation menu"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 dark:border-teal-400/20 dark:bg-[#0a1c22] dark:text-teal-200"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 dark:border-[#32CD32]/25 dark:bg-[#141518] dark:text-[#32CD32]"
             >
               <Menu className="h-4 w-4" />
             </button>
           )}
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#2dd4bf] to-[#0284c7] text-slate-950">
-            <Compass className="h-4 w-4" aria-hidden="true" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#32CD32] text-[#0B0B0C] shadow-[0_0_16px_rgba(50,205,50,0.4)]">
+            <Compass className="h-4 w-4 stroke-[2.2]" aria-hidden="true" />
           </div>
           <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
             NearMe
@@ -210,10 +210,10 @@ export function Header({
         >
           <form
             onSubmit={handleFormSubmit}
-            className="flex items-center rounded-full border border-slate-200/90 bg-slate-100/80 p-1 pl-4 shadow-sm transition focus-within:border-teal-500/70 focus-within:bg-white focus-within:ring-2 focus-within:ring-teal-400/25 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:shadow-[0_0_24px_rgba(20,184,166,0.08)] dark:focus-within:border-teal-400/60 dark:focus-within:bg-[#0c232b]"
+            className="flex items-center rounded-full border border-slate-200/90 bg-slate-100/80 p-1 pl-4 shadow-sm transition focus-within:border-[#32CD32] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#32CD32]/25 dark:border-[#32CD32]/25 dark:bg-[#141518] dark:shadow-[0_0_24px_rgba(50,205,50,0.08)] dark:focus-within:border-[#32CD32] dark:focus-within:bg-[#16181c]"
           >
             <Search
-              className="mr-2.5 h-4 w-4 shrink-0 text-slate-400 dark:text-teal-300/70"
+              className="mr-2.5 h-4 w-4 shrink-0 text-slate-400 dark:text-[#32CD32]"
               aria-hidden="true"
             />
             <input
@@ -229,12 +229,12 @@ export function Header({
               aria-label="Search location by city, town, area, landmark, or 6-digit PIN code"
               aria-autocomplete="list"
               aria-expanded={dropdownOpen}
-              className="min-w-0 flex-1 bg-transparent py-1 pr-2 text-[13px] font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-400/80"
+              className="min-w-0 flex-1 bg-transparent py-1 pr-2 text-[13px] font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-zinc-400"
             />
             <div className="flex shrink-0 items-center gap-1">
               {(isSuggesting || isSearchingPlaces) && (
                 <Loader2
-                  className="mr-1 h-4 w-4 animate-spin text-teal-600 dark:text-[#2dd4bf]"
+                  className="mr-1 h-4 w-4 animate-spin text-emerald-600 dark:text-[#32CD32]"
                   aria-label="Loading"
                 />
               )}
@@ -258,7 +258,7 @@ export function Header({
                 type="submit"
                 disabled={isSearchingPlaces}
                 aria-label="Search location"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950 shadow-[0_0_16px_rgba(45,212,191,0.45)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-teal-400 disabled:opacity-60"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#32CD32] text-[#0B0B0C] shadow-[0_0_16px_rgba(50,205,50,0.45)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[#32CD32] disabled:opacity-60"
               >
                 <ArrowRight className="h-4 w-4 stroke-[2.5]" />
               </button>
@@ -270,7 +270,7 @@ export function Header({
             <ul
               role="listbox"
               aria-label="Location suggestions"
-              className="absolute left-0 right-0 z-50 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-teal-400/20 dark:bg-[#09181f]/95"
+              className="absolute left-0 right-0 z-50 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-[#32CD32]/25 dark:bg-[#0B0B0C]/95"
             >
               {suggestions.map((item, idx) => (
                 <li
@@ -283,14 +283,26 @@ export function Header({
                     onClick={() => handleSelectItem(item)}
                     className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition ${
                       idx === highlightedIdx
-                        ? 'bg-teal-50 text-teal-950 dark:bg-teal-400/15 dark:text-teal-100'
+                        ? 'bg-[#32CD32] text-[#0B0B0C]'
                         : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.06]'
                     }`}
                   >
-                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-[#2dd4bf]" />
+                    <MapPin
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                        idx === highlightedIdx
+                          ? 'text-[#0B0B0C]'
+                          : 'text-emerald-600 dark:text-[#32CD32]'
+                      }`}
+                    />
                     <div className="min-w-0">
-                      <div className="truncate font-medium">{item.label}</div>
-                      <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      <div className="truncate font-semibold">{item.label}</div>
+                      <div
+                        className={`truncate text-xs ${
+                          idx === highlightedIdx
+                            ? 'text-[#0B0B0C]/80'
+                            : 'text-slate-500 dark:text-zinc-400'
+                        }`}
+                      >
                         {item.displayName}
                       </div>
                     </div>
@@ -308,18 +320,18 @@ export function Header({
             onClick={onRequestGeolocation}
             disabled={isLocating}
             aria-label="Use my current GPS location"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-teal-400/50 hover:bg-teal-50/40 focus:outline-none focus:ring-2 focus:ring-teal-400/30 disabled:opacity-60 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:text-slate-100 dark:hover:border-teal-400/50 dark:hover:bg-[#0e262e]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-[#32CD32]/60 hover:bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/35 disabled:opacity-60 dark:border-[#32CD32]/25 dark:bg-[#141518] dark:text-slate-100 dark:hover:border-[#32CD32]/60 dark:hover:bg-[#1a1c20]"
           >
             {isLocating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-teal-600 dark:text-[#2dd4bf]" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600 dark:text-[#32CD32]" />
             ) : (
-              <Navigation className="h-3.5 w-3.5 text-teal-600 dark:text-[#2dd4bf]" />
+              <Navigation className="h-3.5 w-3.5 text-emerald-600 dark:text-[#32CD32]" />
             )}
             <span className="hidden lg:inline">Use My Location</span>
             <span className="lg:hidden">Near Me</span>
           </button>
 
-          <label className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-500 shadow-2xs transition hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:text-slate-300 dark:hover:border-teal-400/45">
+          <label className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-500 shadow-2xs transition hover:border-[#32CD32]/50 dark:border-[#32CD32]/25 dark:bg-[#141518] dark:text-zinc-300 dark:hover:border-[#32CD32]/55">
             <span className="hidden md:inline">Radius</span>
             <select
               value={radiusMeters}
@@ -331,7 +343,7 @@ export function Header({
                 <option
                   key={opt.value}
                   value={opt.value}
-                  className="bg-white text-slate-900 dark:bg-[#09181f] dark:text-slate-100"
+                  className="bg-white text-slate-900 dark:bg-[#0B0B0C] dark:text-slate-100"
                 >
                   {opt.label}
                 </option>
@@ -347,17 +359,17 @@ export function Header({
                 ? 'Live location sharing is active — open Share Location'
                 : 'Open Share Location'
             }
-            className={`relative inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium shadow-2xs transition focus:outline-none focus:ring-2 focus:ring-teal-400/30 ${
+            className={`relative inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold shadow-2xs transition focus:outline-none focus:ring-2 focus:ring-[#32CD32]/35 ${
               isSharingActive
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-200'
-                : 'border-slate-200/90 bg-white text-slate-700 hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:text-slate-100 dark:hover:border-teal-400/45 dark:hover:bg-[#0e262e]'
+                ? 'border-[#32CD32] bg-[#32CD32] text-[#0B0B0C] shadow-[0_0_16px_rgba(50,205,50,0.35)]'
+                : 'border-slate-200/90 bg-white font-medium text-slate-700 hover:border-[#32CD32]/55 dark:border-[#32CD32]/25 dark:bg-[#141518] dark:text-slate-100 dark:hover:border-[#32CD32]/55 dark:hover:bg-[#1a1c20]'
             }`}
           >
             <Radio
               className={`h-3.5 w-3.5 ${
                 isSharingActive
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-slate-500 dark:text-teal-300/80'
+                  ? 'text-[#0B0B0C]'
+                  : 'text-slate-500 dark:text-[#32CD32]'
               }`}
               aria-hidden="true"
             />
@@ -366,7 +378,7 @@ export function Header({
             </span>
             {isSharingActive && (
               <span
-                className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"
+                className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#0B0B0C]"
                 aria-hidden="true"
               />
             )}
@@ -376,12 +388,12 @@ export function Header({
             type="button"
             onClick={onOpenSaved}
             aria-label={`Open saved places (${favoritesCount} favorites, ${recentCount} recent searches)`}
-            className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:text-slate-100 dark:hover:border-teal-400/45 dark:hover:bg-[#0e262e]"
+            className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-[#32CD32]/55 dark:border-[#32CD32]/25 dark:bg-[#141518] dark:text-slate-100 dark:hover:border-[#32CD32]/55 dark:hover:bg-[#1a1c20]"
           >
-            <Bookmark className="h-3.5 w-3.5 text-amber-400" />
+            <Bookmark className="h-3.5 w-3.5 text-[#32CD32]" />
             <span className="hidden sm:inline">Saved</span>
             {favoritesCount > 0 && (
-              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-teal-500 px-1 text-[10px] font-bold tabular-nums text-slate-950">
+              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#32CD32] px-1 text-[10px] font-bold tabular-nums text-[#0B0B0C]">
                 {favoritesCount}
               </span>
             )}
@@ -392,10 +404,10 @@ export function Header({
             onClick={onToggleTheme}
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
             title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/90 bg-white text-slate-700 shadow-2xs transition hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:text-slate-100 dark:hover:border-teal-400/45 dark:hover:bg-[#0e262e]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/90 bg-white text-slate-700 shadow-2xs transition hover:border-[#32CD32]/55 dark:border-[#32CD32]/25 dark:bg-[#141518] dark:text-slate-100 dark:hover:border-[#32CD32]/55 dark:hover:bg-[#1a1c20]"
           >
             {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-amber-400" />
+              <Sun className="h-4 w-4 text-[#32CD32]" />
             ) : (
               <Moon className="h-4 w-4 text-slate-600" />
             )}

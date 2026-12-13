@@ -338,7 +338,7 @@ export function ShareLocationModal({
                           value={nameInput}
                           onChange={(e) => setNameInput(e.target.value)}
                           placeholder="e.g. Boopathi"
-                          className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-[#17171c] dark:text-white"
+                          className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:bg-white focus:outline-none dark:border-teal-400/25 dark:bg-[#091a21] dark:text-white dark:placeholder:text-slate-400 dark:focus:border-teal-400 dark:focus:bg-[#0d222b]"
                         />
                       </div>
                       <div>
@@ -354,7 +354,7 @@ export function ShareLocationModal({
                           value={phoneInput}
                           onChange={(e) => setPhoneInput(e.target.value)}
                           placeholder="+91 98765 43210"
-                          className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-[#17171c] dark:text-white"
+                          className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:bg-white focus:outline-none dark:border-teal-400/25 dark:bg-[#091a21] dark:text-white dark:placeholder:text-slate-400 dark:focus:border-teal-400 dark:focus:bg-[#0d222b]"
                         />
                       </div>
                     </div>
@@ -374,7 +374,7 @@ export function ShareLocationModal({
                       value={emailInput}
                       onChange={(e) => setEmailInput(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-[#17171c] dark:text-white"
+                      className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:bg-white focus:outline-none dark:border-teal-400/25 dark:bg-[#091a21] dark:text-white dark:placeholder:text-slate-400 dark:focus:border-teal-400 dark:focus:bg-[#0d222b]"
                     />
                   </div>
 
@@ -393,7 +393,7 @@ export function ShareLocationModal({
                       value={passwordInput}
                       onChange={(e) => setPasswordInput(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 focus:border-teal-500 focus:outline-none dark:border-zinc-700 dark:bg-[#17171c] dark:text-white"
+                      className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:bg-white focus:outline-none dark:border-teal-400/25 dark:bg-[#091a21] dark:text-white dark:placeholder:text-slate-400 dark:focus:border-teal-400 dark:focus:bg-[#0d222b]"
                     />
                   </div>
 
@@ -597,7 +597,7 @@ export function ShareLocationModal({
                           value={inviteCodeInput}
                           onChange={(e) => setInviteCodeInput(e.target.value)}
                           placeholder="Paste /invite/... link or code"
-                          className="min-w-0 flex-1 rounded-xl border border-teal-200 bg-white px-3 py-2 text-xs text-zinc-900 focus:border-teal-500 focus:outline-none dark:border-teal-800 dark:bg-[#111115] dark:text-white"
+                          className="min-w-0 flex-1 rounded-xl border border-teal-200 bg-white px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:outline-none dark:border-teal-400/25 dark:bg-[#091a21] dark:text-white dark:placeholder:text-slate-400 dark:focus:border-teal-400 dark:focus:bg-[#0d222b]"
                         />
                         <button
                           type="button"
@@ -702,7 +702,7 @@ export function ShareLocationModal({
                             value={friendPhone}
                             onChange={(e) => setFriendPhone(e.target.value)}
                             placeholder="+91 98765 43210"
-                            className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-sm text-zinc-900 focus:border-teal-500 focus:bg-white focus:outline-none dark:border-zinc-700/90 dark:bg-[#17171c] dark:text-zinc-100"
+                            className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-teal-500 focus:bg-white focus:outline-none dark:border-teal-400/25 dark:bg-[#091a21] dark:text-white dark:placeholder:text-slate-400 dark:focus:border-teal-400 dark:focus:bg-[#0d222b]"
                           />
                         </div>
                         {!phoneValid && (

@@ -90,8 +90,8 @@ export function BusinessCard({
   const rawThumbUrl = place.photos?.[0]
     ? buildPlacePhotoUrl(place.photos[0].name, 260)
     : null;
-  const [imgFailed, setImgFailed] = useState(false);
-  const thumbUrl = imgFailed ? null : rawThumbUrl;
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const thumbUrl = rawThumbUrl && failedUrl !== rawThumbUrl ? rawThumbUrl : null;
 
   const statusPill =
     place.openingStatus.state === 'open'
@@ -135,18 +135,18 @@ export function BusinessCard({
         aria-selected={isSelected}
         className={`group flex cursor-pointer flex-col justify-between rounded-2xl border p-2.5 transition-all focus:outline-none focus:ring-2 focus:ring-teal-400/50 ${
           isSelected
-            ? 'border-teal-500 bg-teal-50/60 shadow-[0_0_24px_rgba(45,212,191,0.22)] dark:border-[#2dd4bf] dark:bg-[#0d2730]/90'
-            : 'border-slate-200/90 bg-white/95 hover:border-teal-400/50 dark:border-teal-400/15 dark:bg-[#091a21]/85 dark:hover:border-teal-400/40 dark:hover:bg-[#0d222b]'
+            ? 'border-[#32CD32] bg-emerald-50/60 shadow-[0_0_24px_rgba(50,205,50,0.22)] dark:border-[#32CD32] dark:bg-[#111912]'
+            : 'border-slate-200/90 bg-white/95 hover:border-[#32CD32]/55 dark:border-[#32CD32]/20 dark:bg-[#0B0B0C]/90 dark:hover:border-[#32CD32]/55 dark:hover:bg-[#141618]'
         }`}
       >
         <div>
-          <div className="relative h-24 w-full overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 dark:border-teal-400/15 dark:bg-[#071318]">
+          <div className="relative h-24 w-full overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 dark:border-[#32CD32]/20 dark:bg-[#141518]">
             {thumbUrl ? (
               <img
                 src={thumbUrl}
                 alt={place.name}
                 loading="lazy"
-                onError={() => setImgFailed(true)}
+                onError={() => setFailedUrl(rawThumbUrl)}
                 className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
               />
             ) : (
@@ -223,7 +223,7 @@ export function BusinessCard({
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             aria-label={`Get Google Maps directions to ${place.name}`}
-            className="inline-flex h-7 items-center gap-1 rounded-full border border-teal-400/40 bg-teal-500/15 px-2.5 text-[11px] font-semibold tabular-nums text-teal-700 transition hover:bg-teal-500 hover:text-slate-950 dark:text-[#5eead4] dark:hover:bg-[#2dd4bf] dark:hover:text-slate-950"
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-[#32CD32] bg-[#32CD32] px-2.5 text-[11px] font-bold tabular-nums text-[#0B0B0C] shadow-[0_0_12px_rgba(50,205,50,0.3)] transition hover:brightness-110"
           >
             <Navigation className="h-3 w-3" />
             {formatDistance(place.distanceMeters)}
@@ -245,21 +245,21 @@ export function BusinessCard({
         }
       }}
       aria-selected={isSelected}
-      className={`group cursor-pointer rounded-2xl border p-3 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-teal-400/50 ${
+      className={`group cursor-pointer rounded-2xl border p-3 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/50 ${
         isSelected
-          ? 'border-teal-500 bg-teal-50/50 shadow-[0_0_24px_rgba(45,212,191,0.22)] ring-1 ring-teal-400/40 dark:border-[#2dd4bf] dark:bg-[#0d2730]/90'
-          : 'border-slate-200/90 bg-white/95 hover:border-teal-400/50 hover:shadow-md dark:border-teal-400/15 dark:bg-[#091a21]/85 dark:hover:border-teal-400/40 dark:hover:bg-[#0d222b]'
+          ? 'border-[#32CD32] bg-emerald-50/50 shadow-[0_0_24px_rgba(50,205,50,0.24)] ring-1 ring-[#32CD32]/45 dark:border-[#32CD32] dark:bg-[#111912]'
+          : 'border-slate-200/90 bg-white/95 hover:border-[#32CD32]/55 hover:shadow-md dark:border-[#32CD32]/20 dark:bg-[#0B0B0C]/90 dark:hover:border-[#32CD32]/55 dark:hover:bg-[#141618]'
       }`}
     >
       <div className="flex items-stretch gap-3">
         {/* Left Square Thumbnail (Genuine Photo or Crisp Category Tile) */}
-        <div className="relative h-[92px] w-[92px] shrink-0 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 dark:border-teal-400/20 dark:bg-[#071419]">
+        <div className="relative h-[92px] w-[92px] shrink-0 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 dark:border-[#32CD32]/20 dark:bg-[#141518]">
           {thumbUrl ? (
             <img
               src={thumbUrl}
               alt={place.name}
               loading="lazy"
-              onError={() => setImgFailed(true)}
+              onError={() => setFailedUrl(rawThumbUrl)}
               className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
             />
           ) : (
@@ -279,7 +279,7 @@ export function BusinessCard({
         {/* Right Info Stack */}
         <div className="flex min-w-0 flex-1 flex-col justify-between">
           <div>
-            {/* Status Pill + Favorite Heart */}
+            {/* Status Pill + Single Favorite Heart Circle */}
             <div className="flex items-center justify-between gap-2">
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${statusPill.wrapClass}`}
@@ -291,43 +291,28 @@ export function BusinessCard({
                 <span>{statusPill.label}</span>
               </span>
 
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenDetails(place);
-                  }}
-                  aria-label={`View details for ${place.name}`}
-                  title="View full details"
-                  className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-500 transition hover:border-teal-400/50 hover:text-teal-700 dark:border-teal-400/20 dark:bg-[#0a1d24] dark:text-slate-300 dark:hover:border-teal-400/50 dark:hover:text-[#5eead4]"
-                >
-                  <Info className="h-3.5 w-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleFavorite(place);
-                  }}
-                  aria-label={
-                    isFavorite
-                      ? `Remove ${place.name} from favorites`
-                      : `Save ${place.name} to favorites`
-                  }
-                  aria-pressed={isFavorite}
-                  className={`flex h-7 w-7 items-center justify-center rounded-full border transition focus:outline-none focus:ring-2 focus:ring-rose-500/30 ${
-                    isFavorite
-                      ? 'border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-400'
-                      : 'border-slate-200/80 bg-white text-slate-400 hover:border-rose-300 hover:text-rose-500 dark:border-teal-400/20 dark:bg-[#0a1d24] dark:text-slate-300 dark:hover:border-rose-500/40 dark:hover:text-rose-400'
-                  }`}
-                >
-                  <Heart
-                    className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`}
-                  />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleFavorite(place);
+                }}
+                aria-label={
+                  isFavorite
+                    ? `Remove ${place.name} from favorites`
+                    : `Save ${place.name} to favorites`
+                }
+                aria-pressed={isFavorite}
+                className={`flex h-7 w-7 items-center justify-center rounded-full border transition focus:outline-none focus:ring-2 focus:ring-rose-500/30 ${
+                  isFavorite
+                    ? 'border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-400'
+                    : 'border-slate-200/80 bg-white text-slate-400 hover:border-rose-300 hover:text-rose-500 dark:border-[#32CD32]/20 dark:bg-[#141518] dark:text-zinc-300 dark:hover:border-rose-500/40 dark:hover:text-rose-400'
+                }`}
+              >
+                <Heart
+                  className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`}
+                />
+              </button>
             </div>
 
             {/* Business Name */}
@@ -358,22 +343,20 @@ export function BusinessCard({
               </span>
 
               <span
-                className="inline-flex max-w-[140px] items-center gap-1 truncate text-slate-500 dark:text-slate-300/85"
+                className="inline-flex max-w-[145px] items-center gap-1 truncate text-slate-500 dark:text-slate-300/85"
                 title={
                   place.openingStatus.rawHours ??
                   'Opening hours not provided by Google Places'
                 }
               >
                 <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {compactHours ?? 'Hours N/A'}
-                </span>
+                <span className="truncate">{compactHours ?? 'Hours N/A'}</span>
               </span>
             </div>
           </div>
 
-          {/* Bottom Row: Address + Glowing Distance / Directions Pill */}
-          <div className="mt-2 flex items-center justify-between gap-2">
+          {/* Bottom Row: Address + Compact Details & Glowing Distance/Directions Pill */}
+          <div className="mt-2 flex items-center justify-between gap-1.5">
             <div className="flex min-w-0 items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
               <MapPin
                 className="h-3 w-3 shrink-0 text-slate-400 dark:text-teal-300/60"
@@ -384,18 +367,34 @@ export function BusinessCard({
               </span>
             </div>
 
-            <a
-              href={place.googleMapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              aria-label={`Get Google Maps directions to ${place.name}`}
-              title={`Directions (${formatDistance(place.distanceMeters)})`}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-teal-500/35 bg-teal-500/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-teal-800 transition hover:bg-teal-500 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-teal-400/50 dark:border-teal-400/40 dark:bg-teal-400/15 dark:text-[#5eead4] dark:hover:bg-[#2dd4bf] dark:hover:text-slate-950"
-            >
-              <Navigation className="h-3 w-3" aria-hidden="true" />
-              <span>{formatDistance(place.distanceMeters)}</span>
-            </a>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenDetails(place);
+                }}
+                aria-label={`View details for ${place.name}`}
+                title="View details"
+                className="inline-flex h-6 items-center gap-1 rounded-full border border-slate-200/80 bg-white px-2 text-[10.5px] font-medium text-slate-600 transition hover:border-[#32CD32]/60 hover:text-emerald-700 dark:border-[#32CD32]/25 dark:bg-[#141518] dark:text-zinc-200 dark:hover:border-[#32CD32]/60 dark:hover:text-white"
+              >
+                <Info className="h-2.5 w-2.5" />
+                <span>Details</span>
+              </button>
+
+              <a
+                href={place.googleMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                aria-label={`Get Google Maps directions to ${place.name}`}
+                title={`Directions (${formatDistance(place.distanceMeters)})`}
+                className="inline-flex h-6 items-center gap-1 rounded-full border border-[#32CD32] bg-[#32CD32] px-2.5 text-[11px] font-bold tabular-nums text-[#0B0B0C] shadow-[0_0_12px_rgba(50,205,50,0.3)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/50"
+              >
+                <Navigation className="h-3 w-3" aria-hidden="true" />
+                <span>{formatDistance(place.distanceMeters)}</span>
+              </a>
+            </div>
           </div>
         </div>
       </div>

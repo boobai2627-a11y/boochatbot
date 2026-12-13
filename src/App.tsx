@@ -1927,68 +1927,102 @@ export function App() {
         </div>
       )}
 
-      {/* Category Pills Row (above split workspace, matching SaaS layout) */}
-      <CategoryStrip
-        selectedCategory={selectedCategory}
-        fetchedCategoryScope={fetchedCategoryScope}
-        totalCount={places.length}
-        categoryCounts={categoryCounts}
-        onCategoryChange={handleCategoryChange}
-      />
-
-      {/* Mobile & Tablet Compact Switcher (< lg) */}
-      <nav
-        aria-label="Mobile view switcher"
-        className="grid shrink-0 grid-cols-3 gap-1 border-y border-slate-200/80 bg-white/80 p-1.5 backdrop-blur-md dark:border-teal-400/15 dark:bg-[#071318]/90 md:hidden"
-      >
-        <button
-          type="button"
-          onClick={() => {
-            setTabletLeftTab('results');
-            setMobileTab('results');
-          }}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
-            mobileTab === 'results'
-              ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950 shadow-2xs'
-              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
-          }`}
+      {/* Main Workspace: Full-bleed Map on Desktop + Floating Category Strip & Glass Panel */}
+      <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {/* Interactive Google Map (Full-bleed behind floating panels on md+ desktop) */}
+        <section
+          aria-label="Interactive map"
+          className={`${
+            mobileTab === 'map' ? 'order-3 flex min-h-0 flex-1' : 'hidden'
+          } overflow-hidden md:order-none md:absolute md:inset-0 md:z-0 md:flex`}
         >
-          <List className="h-3.5 w-3.5" />
-          <span>Places ({visiblePlaces.length})</span>
-        </button>
+          <MapView
+            centerLocation={activeLocation}
+            radiusMeters={radiusMeters}
+            places={visiblePlaces}
+            selectedPlace={selectedPlace}
+            liveFriendLocation={
+              remoteShare?.status === 'accepted_active' && remoteShare.coords
+                ? {
+                    label:
+                      remoteShareRole === 'owner'
+                        ? remoteShare.acceptedInviteeName || 'Friend'
+                        : `${authUser?.name || 'You'} (shared)`,
+                    lat: remoteShare.coords.lat,
+                    lon: remoteShare.coords.lon,
+                    lastUpdatedAt: remoteShare.lastUpdatedAt,
+                  }
+                : null
+            }
+            theme={theme}
+            onSelectPlace={handleSelectPlace}
+            onOpenDetails={setDetailsPlace}
+          />
+        </section>
 
-        <button
-          type="button"
-          onClick={() => {
-            setTabletLeftTab('chat');
-            setMobileTab('chat');
-          }}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
-            mobileTab === 'chat'
-              ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950 shadow-2xs'
-              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
-          }`}
-        >
-          <Compass className="h-3.5 w-3.5" />
-          <span>Ask AI</span>
-        </button>
+        {/* Top Floating Category Pills Row + Mobile View Switcher */}
+        <div className="relative z-20 shrink-0 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-[#32CD32]/20 dark:bg-[#0B0B0C]/92 md:pointer-events-none md:border-b-0 md:bg-transparent md:px-4 md:pt-3 md:backdrop-blur-none dark:md:bg-transparent">
+          <div className="pointer-events-auto md:inline-block [&>div]:px-3 [&>div]:py-2 md:[&>div]:p-0">
+            <CategoryStrip
+              selectedCategory={selectedCategory}
+              fetchedCategoryScope={fetchedCategoryScope}
+              totalCount={places.length}
+              categoryCounts={categoryCounts}
+              onCategoryChange={handleCategoryChange}
+            />
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileTab('map')}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
-            mobileTab === 'map'
-              ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950 shadow-2xs'
-              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
-          }`}
-        >
-          <MapIcon className="h-3.5 w-3.5" />
-          <span>Map</span>
-        </button>
-      </nav>
+          <nav
+            aria-label="Mobile view switcher"
+            className="grid grid-cols-3 gap-1 border-t border-slate-200/80 p-1.5 dark:border-[#32CD32]/15 md:hidden"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setTabletLeftTab('results');
+                setMobileTab('results');
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+                mobileTab === 'results'
+                  ? 'bg-[#32CD32] text-[#0B0B0C] shadow-2xs'
+                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>Places ({visiblePlaces.length})</span>
+            </button>
 
-      {/* Main Split Workspace: Floating Glass Results/AI Panel + Full-Bleed Interactive Map */}
-      <main className="relative flex min-h-0 flex-1 overflow-hidden md:gap-3 md:px-4 md:pb-4">
+            <button
+              type="button"
+              onClick={() => {
+                setTabletLeftTab('chat');
+                setMobileTab('chat');
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+                mobileTab === 'chat'
+                  ? 'bg-[#32CD32] text-[#0B0B0C] shadow-2xs'
+                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
+              }`}
+            >
+              <Compass className="h-3.5 w-3.5" />
+              <span>Ask AI</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileTab('map')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+                mobileTab === 'map'
+                  ? 'bg-[#32CD32] text-[#0B0B0C] shadow-2xs'
+                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
+              }`}
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+              <span>Map</span>
+            </button>
+          </nav>
+        </div>
+
         {/* Floating Left Glass Panel (switches cleanly between Find Near Me Results and Ask NearMe AI) */}
         <section
           aria-label={
@@ -1998,16 +2032,16 @@ export function App() {
           }
           className={`${
             mobileTab === 'map' ? 'hidden md:flex' : 'flex'
-          } min-w-0 w-full flex-col overflow-hidden bg-white/85 backdrop-blur-xl dark:bg-[#07161c]/88 md:w-[410px] md:shrink-0 md:rounded-2xl md:border md:border-slate-200/90 md:shadow-2xl dark:md:border-teal-400/20 xl:w-[450px]`}
+          } relative z-10 min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-white/85 backdrop-blur-xl dark:bg-[#0B0B0C]/88 md:pointer-events-auto md:mb-4 md:ml-4 md:mt-2.5 md:w-[410px] md:rounded-2xl md:border md:border-slate-200/90 md:shadow-[0_18px_50px_rgba(0,0,0,0.65)] dark:md:border-[#32CD32]/25 xl:w-[445px]`}
         >
           {/* Tablet Switch Header (md..lg where desktop Sidebar rail is hidden) */}
-          <div className="hidden grid-cols-2 gap-1 border-b border-slate-200/80 bg-slate-50/80 p-1.5 dark:border-teal-400/15 dark:bg-[#050f14]/80 md:grid lg:hidden">
+          <div className="hidden grid-cols-2 gap-1 border-b border-slate-200/80 bg-slate-50/80 p-1.5 dark:border-[#32CD32]/15 dark:bg-[#0B0B0C]/90 md:grid lg:hidden">
             <button
               type="button"
               onClick={() => setTabletLeftTab('results')}
               className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
                 tabletLeftTab === 'results'
-                  ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950'
+                  ? 'bg-[#32CD32] text-[#0B0B0C]'
                   : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/[0.06]'
               }`}
             >
@@ -2019,7 +2053,7 @@ export function App() {
               onClick={() => setTabletLeftTab('chat')}
               className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
                 tabletLeftTab === 'chat'
-                  ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950'
+                  ? 'bg-[#32CD32] text-[#0B0B0C]'
                   : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/[0.06]'
               }`}
             >
@@ -2101,14 +2135,14 @@ export function App() {
 
                 {isSearchingPlaces ? (
                   <div className="space-y-3" aria-label="Loading nearby places">
-                    <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-[#5eead4]">
+                    <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-[#32CD32]">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       <span>Finding nearby listings...</span>
                     </div>
                     {[1, 2, 3, 4].map((skeleton) => (
                       <div
                         key={skeleton}
-                        className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-teal-400/15 dark:bg-[#091a21]"
+                        className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-[#32CD32]/20 dark:bg-[#141518]"
                       >
                         <div className="h-3.5 w-24 rounded bg-slate-200 dark:bg-white/10" />
                         <div className="mt-2 h-4 w-2/3 rounded bg-slate-200 dark:bg-white/10" />
@@ -2118,11 +2152,11 @@ export function App() {
                   </div>
                 ) : !activeLocation ? (
                   <div className="space-y-4 py-1">
-                    <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-teal-400/20 dark:bg-[#091a21]/90">
+                    <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-[#32CD32]/25 dark:bg-[#141518]">
                       <h3 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
                         Start exploring an area
                       </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-300/80">
+                      <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-zinc-300">
                         Search any town, neighborhood, landmark, or 6-digit PIN
                         above, or jump straight into an area below.
                       </p>
@@ -2130,7 +2164,7 @@ export function App() {
                         type="button"
                         onClick={handleRequestGeolocation}
                         disabled={isLocating}
-                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] px-3.5 py-2 text-xs font-bold text-slate-950 shadow-[0_0_16px_rgba(45,212,191,0.3)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-teal-400 disabled:opacity-60"
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#32CD32] px-3.5 py-2 text-xs font-bold text-[#0B0B0C] shadow-[0_0_18px_rgba(50,205,50,0.35)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[#32CD32] disabled:opacity-60"
                       >
                         {isLocating ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2281,37 +2315,6 @@ export function App() {
               </div>
             </>
           )}
-        </section>
-
-        {/* Right Interactive Google Map */}
-        <section
-          aria-label="Interactive map"
-          className={`${
-            mobileTab === 'map' ? 'flex' : 'hidden'
-          } min-w-0 flex-1 overflow-hidden md:flex md:rounded-2xl md:border md:border-slate-200/90 md:shadow-2xl dark:md:border-teal-400/20`}
-        >
-          <MapView
-            centerLocation={activeLocation}
-            radiusMeters={radiusMeters}
-            places={visiblePlaces}
-            selectedPlace={selectedPlace}
-            liveFriendLocation={
-              remoteShare?.status === 'accepted_active' && remoteShare.coords
-                ? {
-                    label:
-                      remoteShareRole === 'owner'
-                        ? remoteShare.acceptedInviteeName || 'Friend'
-                        : `${authUser?.name || 'You'} (shared)`,
-                    lat: remoteShare.coords.lat,
-                    lon: remoteShare.coords.lon,
-                    lastUpdatedAt: remoteShare.lastUpdatedAt,
-                  }
-                : null
-            }
-            theme={theme}
-            onSelectPlace={handleSelectPlace}
-            onOpenDetails={setDetailsPlace}
-          />
         </section>
       </main>
       </div>

@@ -129,16 +129,16 @@ export function CategoryStrip({
               role="tab"
               aria-selected={isActive}
               onClick={() => onCategoryChange(cat.id)}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-teal-400/40 ${
+              className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 ${
                 isActive
-                  ? 'border-white bg-white text-slate-950 shadow-[0_4px_18px_rgba(255,255,255,0.2)]'
-                  : 'border-slate-200/90 bg-white/85 text-slate-700 hover:border-teal-400/40 hover:bg-white dark:border-teal-400/20 dark:bg-[#091920]/85 dark:text-slate-100 dark:hover:border-teal-400/50 dark:hover:bg-[#0e2630]'
+                  ? 'border-[#32CD32] bg-[#32CD32] text-[#0B0B0C] shadow-[0_4px_20px_rgba(50,205,50,0.35)]'
+                  : 'border-slate-200/90 bg-white/85 text-slate-700 hover:border-[#32CD32]/50 hover:bg-white dark:border-[#32CD32]/25 dark:bg-[#0B0B0C]/90 dark:text-slate-100 dark:hover:border-[#32CD32]/60 dark:hover:bg-[#141518]'
               }`}
             >
               <Icon
                 className="h-3.5 w-3.5 shrink-0"
                 style={{
-                  color: isActive ? '#0f172a' : cat.markerColor,
+                  color: isActive ? '#0B0B0C' : cat.markerColor,
                 }}
                 aria-hidden="true"
               />
@@ -147,8 +147,8 @@ export function CategoryStrip({
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold tabular-nums ${
                     isActive
-                      ? 'bg-slate-200 text-slate-900'
-                      : 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-teal-200'
+                      ? 'bg-[#0B0B0C]/15 text-[#0B0B0C]'
+                      : 'bg-slate-100 text-slate-700 dark:bg-[#32CD32]/15 dark:text-[#32CD32]'
                   }`}
                 >
                   {rawCount}
@@ -165,10 +165,10 @@ export function CategoryStrip({
             onClick={() => setMoreOpen((o) => !o)}
             aria-expanded={moreOpen}
             aria-haspopup="menu"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-teal-400/40 ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 ${
               activeIsInMore
-                ? 'border-white bg-white text-slate-950 shadow-[0_4px_18px_rgba(255,255,255,0.2)]'
-                : 'border-slate-200/90 bg-white/85 text-slate-700 hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#091920]/85 dark:text-slate-100 dark:hover:border-teal-400/50 dark:hover:bg-[#0e2630]'
+                ? 'border-[#32CD32] bg-[#32CD32] text-[#0B0B0C] shadow-[0_4px_20px_rgba(50,205,50,0.35)]'
+                : 'border-slate-200/90 bg-white/85 text-slate-700 hover:border-[#32CD32]/50 dark:border-[#32CD32]/25 dark:bg-[#0B0B0C]/90 dark:text-slate-100 dark:hover:border-[#32CD32]/60 dark:hover:bg-[#141518]'
             }`}
           >
             <span>{activeMoreDef ? activeMoreDef.shortLabel : 'More'}</span>
@@ -176,18 +176,18 @@ export function CategoryStrip({
               totalCount > 0 &&
               (fetchedCategoryScope === 'all' ||
                 fetchedCategoryScope === activeMoreDef.id) && (
-                <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-900">
+                <span className="rounded-full bg-[#0B0B0C]/15 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#0B0B0C]">
                   {categoryCounts[activeMoreDef.id] ?? 0}
                 </span>
               )}
-            <ChevronDown className="h-3.5 w-3.5 opacity-75" />
+            <ChevronDown className="h-3.5 w-3.5 opacity-85" />
           </button>
 
           {moreOpen && (
             <div
               role="menu"
               aria-label="More place categories"
-              className="absolute left-0 top-full z-50 mt-2 grid w-64 grid-cols-1 gap-1 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-2xl backdrop-blur-xl dark:border-teal-400/20 dark:bg-[#09181f]/95 sm:w-72 sm:grid-cols-2"
+              className="absolute left-0 top-full z-50 mt-2 grid w-64 grid-cols-1 gap-1 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-2xl backdrop-blur-xl dark:border-[#32CD32]/25 dark:bg-[#0B0B0C]/95 sm:w-72 sm:grid-cols-2"
             >
               {moreCats.map((cat) => {
                 const Icon = getCategoryIcon(cat.id);
@@ -209,19 +209,25 @@ export function CategoryStrip({
                     }}
                     className={`flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition ${
                       isActive
-                        ? 'bg-teal-500/20 text-teal-900 dark:bg-teal-400/20 dark:text-white'
+                        ? 'bg-[#32CD32] font-semibold text-[#0B0B0C]'
                         : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.06]'
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <Icon
                         className="h-3.5 w-3.5 shrink-0"
-                        style={{ color: cat.markerColor }}
+                        style={{ color: isActive ? '#0B0B0C' : cat.markerColor }}
                       />
                       <span className="truncate">{cat.shortLabel}</span>
                     </span>
                     {showCount && (
-                      <span className="shrink-0 rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-700 dark:bg-white/10 dark:text-teal-200">
+                      <span
+                        className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                          isActive
+                            ? 'bg-[#0B0B0C]/15 text-[#0B0B0C]'
+                            : 'bg-slate-200/80 text-slate-700 dark:bg-white/10 dark:text-[#32CD32]'
+                        }`}
+                      >
                         {count}
                       </span>
                     )}
@@ -259,7 +265,7 @@ export function FilterBar({
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="space-y-2 border-b border-slate-200/80 px-3.5 py-2.5 dark:border-teal-400/15">
+    <div className="space-y-2 border-b border-slate-200/80 px-3.5 py-2.5 dark:border-[#32CD32]/15">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <button
@@ -272,20 +278,20 @@ export function FilterBar({
               }
             }}
             aria-expanded={filterOpen || Boolean(textFilter)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
               filterOpen || textFilter
-                ? 'border-teal-500/50 bg-teal-500/15 text-teal-800 dark:border-teal-400/50 dark:bg-teal-400/15 dark:text-teal-200'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-teal-400/20 dark:bg-[#0a1c23] dark:text-slate-200 dark:hover:bg-[#0e2630]'
+                ? 'border-[#32CD32] bg-[#32CD32] text-[#0B0B0C]'
+                : 'border-slate-200 bg-white font-medium text-slate-700 hover:bg-slate-50 dark:border-[#32CD32]/25 dark:bg-[#141518] dark:text-slate-200 dark:hover:border-[#32CD32]/50 dark:hover:bg-[#191b1f]'
             }`}
           >
             <Filter className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Filter</span>
-            <ChevronDown className="h-3 w-3 opacity-75" />
+            <ChevronDown className="h-3 w-3 opacity-80" />
           </button>
 
-          <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#0a1c23] dark:text-slate-200">
+          <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:border-[#32CD32]/50 dark:border-[#32CD32]/25 dark:bg-[#141518] dark:text-slate-200">
             <ArrowUpDown
-              className="h-3.5 w-3.5 text-slate-400 dark:text-teal-300/75"
+              className="h-3.5 w-3.5 text-slate-400 dark:text-[#32CD32]"
               aria-hidden="true"
             />
             <select
@@ -294,13 +300,13 @@ export function FilterBar({
               aria-label="Sort businesses"
               className="cursor-pointer bg-transparent text-xs font-medium focus:outline-none"
             >
-              <option value="distance" className="bg-white dark:bg-[#09181f]">
+              <option value="distance" className="bg-white dark:bg-[#0B0B0C]">
                 Nearest First
               </option>
-              <option value="name" className="bg-white dark:bg-[#09181f]">
+              <option value="name" className="bg-white dark:bg-[#0B0B0C]">
                 Name (A–Z)
               </option>
-              <option value="category" className="bg-white dark:bg-[#09181f]">
+              <option value="category" className="bg-white dark:bg-[#0B0B0C]">
                 Category
               </option>
             </select>
@@ -309,12 +315,12 @@ export function FilterBar({
 
         {/* Grid / List View Switcher + Count */}
         <div className="flex items-center gap-2">
-          <span className="hidden text-[11px] font-medium tabular-nums text-slate-500 dark:text-teal-200/70 sm:inline">
+          <span className="hidden text-[11px] font-medium tabular-nums text-slate-500 dark:text-zinc-400 sm:inline">
             {filteredCount} {filteredCount === 1 ? 'place' : 'places'}
           </span>
 
           <div
-            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-teal-400/20 dark:bg-[#08151b]"
+            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-[#32CD32]/25 dark:bg-[#141518]"
             role="group"
             aria-label="Results view layout"
           >
@@ -325,8 +331,8 @@ export function FilterBar({
               aria-pressed={viewMode === 'grid'}
               className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition ${
                 viewMode === 'grid'
-                  ? 'bg-teal-500 text-slate-950 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  ? 'bg-[#32CD32] text-[#0B0B0C] shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -338,8 +344,8 @@ export function FilterBar({
               aria-pressed={viewMode === 'list'}
               className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition ${
                 viewMode === 'list'
-                  ? 'bg-teal-500 text-slate-950 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  ? 'bg-[#32CD32] text-[#0B0B0C] shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
               }`}
             >
               <ListIcon className="h-3.5 w-3.5" />
@@ -358,7 +364,7 @@ export function FilterBar({
             onChange={(e) => onTextFilterChange(e.target.value)}
             placeholder="Filter loaded places by name, street, or tag..."
             aria-label="Filter loaded results by name or address"
-            className="h-8 w-full rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none dark:border-teal-400/25 dark:bg-[#0a1d24] dark:text-white dark:placeholder:text-slate-400"
+            className="h-8 w-full rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#32CD32] focus:outline-none dark:border-[#32CD32]/25 dark:bg-[#141518] dark:text-white dark:placeholder:text-zinc-400"
           />
           {textFilter && (
             <button

@@ -1,7 +1,6 @@
 import {
   AlertTriangle,
   Box,
-  Compass,
   Crosshair,
   Loader2,
   MapPin,
@@ -33,43 +32,43 @@ interface MapViewProps {
 const DEFAULT_CENTER = { lat: 11.7384, lng: 78.9639 }; // Tamil Nadu / Kallakurichi region fallback
 
 const DARK_NAVY_MAP_STYLES: google.maps.MapTypeStyle[] = [
-  { elementType: 'geometry', stylers: [{ color: '#071419' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#071419' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#94b8c4' }] },
+  { elementType: 'geometry', stylers: [{ color: '#0B0B0C' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#0B0B0C' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#a1a1aa' }] },
   {
     featureType: 'administrative.locality',
     elementType: 'labels.text.fill',
-    stylers: [{ color: '#e0f2fe' }],
+    stylers: [{ color: '#f4f4f5' }],
   },
   {
     featureType: 'poi',
     elementType: 'labels.text.fill',
-    stylers: [{ color: '#8bb8c5' }],
+    stylers: [{ color: '#9ca3af' }],
   },
   {
     featureType: 'poi.park',
     elementType: 'geometry',
-    stylers: [{ color: '#0a2220' }],
+    stylers: [{ color: '#0f1810' }],
   },
   {
     featureType: 'road',
     elementType: 'geometry',
-    stylers: [{ color: '#0d232b' }],
+    stylers: [{ color: '#141619' }],
   },
   {
     featureType: 'road',
     elementType: 'geometry.stroke',
-    stylers: [{ color: '#050e12' }],
+    stylers: [{ color: '#070708' }],
   },
   {
     featureType: 'road.highway',
     elementType: 'geometry',
-    stylers: [{ color: '#133642' }],
+    stylers: [{ color: '#1d2126' }],
   },
   {
     featureType: 'water',
     elementType: 'geometry',
-    stylers: [{ color: '#040b0e' }],
+    stylers: [{ color: '#060708' }],
   },
 ];
 
@@ -141,6 +140,206 @@ function buildInfoWindowHtml(place: PlaceResult, isDark: boolean): string {
   `;
 }
 
+function getDesktopBoundsPadding(): number | google.maps.Padding {
+  if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+    return { top: 82, right: 72, bottom: 56, left: 480 };
+  }
+  return 48;
+}
+
+interface CalloutController {
+  setMap: (map: google.maps.Map | null) => void;
+  updatePlaces: (
+    candidates: PlaceResult[],
+    selectedId: string | null,
+    isDark: boolean,
+  ) => void;
+}
+
+function createCalloutGroupOverlay(
+  gmaps: typeof google.maps,
+  mapEl: HTMLElement,
+  onSelect: (place: PlaceResult) => void,
+): CalloutController {
+  class CalloutGroupOverlay extends gmaps.OverlayView {
+    private container: HTMLDivElement | null = null;
+    private candidates: PlaceResult[] = [];
+    private selectedId: string | null = null;
+    private isDark = true;
+    private items: Array<{ place: PlaceResult; el: HTMLButtonElement }> = [];
+
+    override onAdd(): void {
+      const div = document.createElement('div');
+      div.style.position = 'absolute';
+      div.style.inset = '0';
+      div.style.pointerEvents = 'none';
+      this.container = div;
+      this.getPanes()?.overlayMouseTarget.appendChild(div);
+      this.rebuildNodes();
+    }
+
+    override onRemove(): void {
+      this.items = [];
+      if (this.container?.parentNode) {
+        this.container.parentNode.removeChild(this.container);
+      }
+      this.container = null;
+    }
+
+    updatePlaces(
+      candidates: PlaceResult[],
+      selectedId: string | null,
+      isDark: boolean,
+    ): void {
+      this.candidates = candidates;
+      this.selectedId = selectedId;
+      this.isDark = isDark;
+      this.rebuildNodes();
+      this.draw();
+    }
+
+    private rebuildNodes(): void {
+      if (!this.container) return;
+      this.container.innerHTML = '';
+      this.items = [];
+
+      for (const place of this.candidates) {
+        const cat = getCategoryDef(place.categoryId);
+        const isSel = place.id === this.selectedId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.position = 'absolute';
+        btn.style.pointerEvents = 'auto';
+        btn.style.transform = 'translate(-50%, calc(-100% - 36px))';
+        btn.style.display = 'none';
+        btn.style.alignItems = 'center';
+        btn.style.gap = '7px';
+        btn.style.padding = '5px 10px 5px 6px';
+        btn.style.borderRadius = '13px';
+        btn.style.backdropFilter = 'blur(14px)';
+        btn.style.cursor = 'pointer';
+        btn.style.transition = 'border-color 150ms ease, box-shadow 150ms ease';
+        btn.style.background = this.isDark
+          ? 'rgba(11, 11, 12, 0.92)'
+          : 'rgba(255, 255, 255, 0.94)';
+        btn.style.border = isSel
+          ? '1.5px solid #32CD32'
+          : this.isDark
+            ? '1px solid rgba(50, 205, 50, 0.28)'
+            : '1px solid rgba(15, 23, 42, 0.14)';
+        btn.style.boxShadow = isSel
+          ? '0 8px 24px rgba(50, 205, 50, 0.35)'
+          : '0 8px 20px rgba(0, 0, 0, 0.45)';
+        btn.style.color = this.isDark ? '#f8fafc' : '#0B0B0C';
+        btn.style.fontFamily = 'inherit';
+        btn.style.textAlign = 'left';
+
+        const badgeDot = document.createElement('span');
+        badgeDot.style.width = '24px';
+        badgeDot.style.height = '24px';
+        badgeDot.style.borderRadius = '8px';
+        badgeDot.style.flexShrink = '0';
+        badgeDot.style.display = 'flex';
+        badgeDot.style.alignItems = 'center';
+        badgeDot.style.justifyContent = 'center';
+        badgeDot.style.background = cat.markerColor;
+        badgeDot.style.color = '#ffffff';
+        badgeDot.style.fontSize = '10px';
+        badgeDot.style.fontWeight = '800';
+        badgeDot.textContent = cat.shortLabel.slice(0, 1).toUpperCase();
+
+        const textWrap = document.createElement('span');
+        textWrap.style.display = 'flex';
+        textWrap.style.flexDirection = 'column';
+        textWrap.style.minWidth = '0';
+
+        const titleEl = document.createElement('span');
+        titleEl.style.fontSize = '11px';
+        titleEl.style.fontWeight = '700';
+        titleEl.style.lineHeight = '1.2';
+        titleEl.style.maxWidth = '136px';
+        titleEl.style.whiteSpace = 'nowrap';
+        titleEl.style.overflow = 'hidden';
+        titleEl.style.textOverflow = 'ellipsis';
+        titleEl.textContent = place.name;
+
+        const metaEl = document.createElement('span');
+        metaEl.style.fontSize = '10px';
+        metaEl.style.fontWeight = '700';
+        metaEl.style.lineHeight = '1.2';
+        metaEl.style.color = this.isDark ? '#32CD32' : '#15803d';
+        metaEl.textContent = formatDistance(place.distanceMeters);
+
+        textWrap.appendChild(titleEl);
+        textWrap.appendChild(metaEl);
+        btn.appendChild(badgeDot);
+        btn.appendChild(textWrap);
+
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          onSelect(place);
+        });
+
+        this.container.appendChild(btn);
+        this.items.push({ place, el: btn });
+      }
+    }
+
+    override draw(): void {
+      const projection = this.getProjection();
+      if (!projection) return;
+
+      const isDesktop =
+        typeof window !== 'undefined' && window.innerWidth >= 768;
+      const mapWidth = mapEl.clientWidth || 800;
+      const mapHeight = mapEl.clientHeight || 600;
+      const placed: Array<{ x: number; y: number }> = [];
+
+      for (const { place, el } of this.items) {
+        const latLng = new gmaps.LatLng(place.lat, place.lon);
+        const divPt = projection.fromLatLngToDivPixel(latLng);
+        const containerPt = projection.fromLatLngToContainerPixel(latLng);
+        if (!divPt || !containerPt) {
+          el.style.display = 'none';
+          continue;
+        }
+
+        const minX = isDesktop ? 465 : 70;
+        const maxX = mapWidth - 90;
+        const minY = 66;
+        const maxY = mapHeight - 36;
+
+        if (
+          containerPt.x < minX ||
+          containerPt.x > maxX ||
+          containerPt.y < minY ||
+          containerPt.y > maxY
+        ) {
+          el.style.display = 'none';
+          continue;
+        }
+
+        const overlaps = placed.some(
+          (p) =>
+            Math.abs(p.x - containerPt.x) < 164 &&
+            Math.abs(p.y - containerPt.y) < 58,
+        );
+        if (overlaps) {
+          el.style.display = 'none';
+          continue;
+        }
+
+        placed.push({ x: containerPt.x, y: containerPt.y });
+        el.style.left = `${divPt.x}px`;
+        el.style.top = `${divPt.y}px`;
+        el.style.display = 'inline-flex';
+      }
+    }
+  }
+
+  return new CalloutGroupOverlay();
+}
+
 export function MapView({
   centerLocation,
   radiusMeters,
@@ -163,6 +362,7 @@ export function MapView({
   >(new Map());
   const extraMarkerRef = useRef<google.maps.Marker | null>(null);
   const friendMarkerRef = useRef<google.maps.Marker | null>(null);
+  const calloutOverlayRef = useRef<CalloutController | null>(null);
   const placesByIdRef = useRef<Map<string, PlaceResult>>(new Map());
 
   const onSelectPlaceRef = useRef(onSelectPlace);
@@ -201,6 +401,13 @@ export function MapView({
 
         mapRef.current = map;
         infoWindowRef.current = new gmaps.InfoWindow();
+        const calloutOverlay = createCalloutGroupOverlay(
+          gmaps,
+          container,
+          (place) => onSelectPlaceRef.current(place),
+        );
+        calloutOverlay.setMap(map);
+        calloutOverlayRef.current = calloutOverlay;
         setMapReady(true);
         setMapError(null);
       })
@@ -238,6 +445,8 @@ export function MapView({
       }
       extraMarkerRef.current?.setMap(null);
       friendMarkerRef.current?.setMap(null);
+      calloutOverlayRef.current?.setMap(null);
+      calloutOverlayRef.current = null;
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -273,28 +482,28 @@ export function MapView({
       map,
       center: centerPos,
       radius: radiusMeters,
-      strokeColor: isLiveUser ? '#0284c7' : '#0d9488',
-      strokeOpacity: 0.65,
-      strokeWeight: 1.5,
-      fillColor: isLiveUser ? '#38bdf8' : '#14b8a6',
-      fillOpacity: 0.08,
+      strokeColor: '#32CD32',
+      strokeOpacity: 0.72,
+      strokeWeight: 1.75,
+      fillColor: '#32CD32',
+      fillOpacity: 0.09,
     });
 
-    if (isLiveUser) {
-      centerHaloMarkerRef.current = new gmaps.Marker({
-        map,
-        position: centerPos,
-        clickable: false,
-        zIndex: 499,
-        icon: {
-          path: gmaps.SymbolPath.CIRCLE,
-          scale: 18,
-          fillColor: '#38bdf8',
-          fillOpacity: 0.22,
-          strokeWeight: 0,
-        },
-      });
-    }
+    centerHaloMarkerRef.current = new gmaps.Marker({
+      map,
+      position: centerPos,
+      clickable: false,
+      zIndex: 499,
+      icon: {
+        path: gmaps.SymbolPath.CIRCLE,
+        scale: isLiveUser ? 22 : 20,
+        fillColor: '#32CD32',
+        fillOpacity: 0.22,
+        strokeColor: '#32CD32',
+        strokeOpacity: 0.7,
+        strokeWeight: 1.5,
+      },
+    });
 
     const centerMarker = new gmaps.Marker({
       map,
@@ -305,10 +514,10 @@ export function MapView({
       zIndex: 500,
       icon: {
         path: gmaps.SymbolPath.CIRCLE,
-        scale: isLiveUser ? 9 : 8,
-        fillColor: isLiveUser ? '#0284c7' : '#0d9488',
+        scale: isLiveUser ? 9.5 : 9,
+        fillColor: '#32CD32',
         fillOpacity: 1,
-        strokeColor: '#ffffff',
+        strokeColor: '#0B0B0C',
         strokeWeight: 2.5,
       },
     });
@@ -331,7 +540,7 @@ export function MapView({
     if (places.length === 0) {
       const bounds = circle.getBounds();
       if (bounds) {
-        map.fitBounds(bounds);
+        map.fitBounds(bounds, getDesktopBoundsPadding());
       } else {
         map.setCenter(centerPos);
         map.setZoom(13);
@@ -392,9 +601,31 @@ export function MapView({
     }
 
     if (hasBounds && places.length > 0) {
-      map.fitBounds(bounds, 48);
+      map.fitBounds(bounds, getDesktopBoundsPadding());
     }
   }, [places, centerLocation, mapReady, theme]);
+
+  // Update floating non-overlapping glass callout badges on the map
+  useEffect(() => {
+    const overlay = calloutOverlayRef.current;
+    if (!overlay || !mapReady) return;
+
+    const candidates: PlaceResult[] = [];
+    if (selectedPlace) {
+      candidates.push(selectedPlace);
+    }
+    for (const p of places) {
+      if (candidates.length >= 6) break;
+      if (!selectedPlace || p.id !== selectedPlace.id) {
+        candidates.push(p);
+      }
+    }
+    overlay.updatePlaces(
+      candidates,
+      selectedPlace?.id ?? null,
+      theme === 'dark',
+    );
+  }, [places, selectedPlace, mapReady, theme]);
 
   // Synchronize selected place -> highlight marker, pan & open InfoWindow
   useEffect(() => {
@@ -499,8 +730,16 @@ export function MapView({
   const handleRecenter = () => {
     const map = mapRef.current;
     if (!map || !centerLocation) return;
+    const radiusBounds = radiusCircleRef.current?.getBounds();
+    if (radiusBounds) {
+      map.fitBounds(radiusBounds, getDesktopBoundsPadding());
+      return;
+    }
     map.panTo({ lat: centerLocation.lat, lng: centerLocation.lon });
     map.setZoom(14);
+    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+      map.panBy(-210, 0);
+    }
   };
 
   const handleZoomIn = () => {
@@ -542,7 +781,7 @@ export function MapView({
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-slate-100 dark:bg-[#050c10]">
+    <div className="relative h-full w-full overflow-hidden bg-slate-100 dark:bg-[#0B0B0C]">
       <div
         ref={mapContainerRef}
         className="h-full w-full"
@@ -551,14 +790,14 @@ export function MapView({
       />
 
       {!mapReady && !mapError && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-100/90 text-xs text-slate-600 dark:bg-[#050c10]/90 dark:text-slate-300">
-          <Loader2 className="mb-2 h-6 w-6 animate-spin text-teal-600 dark:text-[#2dd4bf]" />
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-100/90 text-xs text-slate-600 dark:bg-[#0B0B0C]/90 dark:text-slate-300">
+          <Loader2 className="mb-2 h-6 w-6 animate-spin text-emerald-600 dark:text-[#32CD32]" />
           <span>Loading Google Maps...</span>
         </div>
       )}
 
       {mapError && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-100 p-6 text-center dark:bg-[#050c10]">
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-100 p-6 text-center dark:bg-[#0B0B0C]">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
             <AlertTriangle className="h-6 w-6" />
           </div>
@@ -571,26 +810,38 @@ export function MapView({
         </div>
       )}
 
-      {/* Top-Left Active Location Pill */}
+      {/* Active Location Pill (right beside Compass on desktop so CategoryStrip stays clear) */}
       {centerLocation && (
-        <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2">
-          <div className="pointer-events-auto inline-flex max-w-[240px] items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-lg backdrop-blur-md dark:border-teal-400/25 dark:bg-[#08171e]/90 dark:text-slate-100 sm:max-w-xs">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-[#2dd4bf]" />
+        <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2 md:left-auto md:right-16 md:top-3.5">
+          <div className="pointer-events-auto inline-flex max-w-[230px] items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-lg backdrop-blur-md dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92 dark:text-slate-100 sm:max-w-xs">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-[#32CD32]" />
             <span className="truncate">{centerLocation.label}</span>
           </div>
         </div>
       )}
 
-      {/* Top-Right Compass Button */}
+      {/* Top-Right Compass Button (Crimson & White N Badge) */}
       {mapReady && (
         <button
           type="button"
           onClick={handleResetNorth}
           title="Reset compass orientation"
           aria-label="Reset compass north"
-          className="absolute right-3.5 top-3.5 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200/90 bg-white/95 text-rose-500 shadow-lg backdrop-blur-md transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-teal-400/40 dark:border-teal-400/25 dark:bg-[#08171e]/90"
+          className="absolute right-3.5 top-3.5 z-20 flex h-10 w-10 flex-col items-center justify-center rounded-full border border-slate-200/90 bg-white/95 shadow-lg backdrop-blur-md transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92"
         >
-          <Compass className="h-5 w-5" />
+          <span className="text-[9px] leading-none font-extrabold text-slate-800 dark:text-slate-100">
+            N
+          </span>
+          <svg
+            viewBox="0 0 16 18"
+            className="mt-0.5 h-3.5 w-3.5"
+            aria-hidden="true"
+          >
+            <polygon points="8,0 13,9 8,9" fill="#ef4444" />
+            <polygon points="8,0 3,9 8,9" fill="#f87171" />
+            <polygon points="8,18 13,9 8,9" fill="#cbd5e1" />
+            <polygon points="8,18 3,9 8,9" fill="#94a3b8" />
+          </svg>
         </button>
       )}
 
@@ -602,21 +853,21 @@ export function MapView({
             onClick={handleToggle3D}
             aria-pressed={is3DMode}
             aria-label="Toggle 3D tilt view"
-            className={`flex h-9 w-9 items-center justify-center rounded-xl border text-[11px] font-bold shadow-lg backdrop-blur-md transition focus:outline-none focus:ring-2 focus:ring-teal-400/40 ${
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border text-[11px] font-bold shadow-lg backdrop-blur-md transition focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 ${
               is3DMode
-                ? 'border-teal-400 bg-gradient-to-br from-[#2dd4bf] to-[#06b6d4] text-slate-950'
-                : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50 dark:border-teal-400/25 dark:bg-[#08171e]/90 dark:text-teal-200 dark:hover:bg-[#0d242d]'
+                ? 'border-[#32CD32] bg-[#32CD32] text-[#0B0B0C]'
+                : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92 dark:text-[#32CD32] dark:hover:bg-[#141518]'
             }`}
           >
             3D
           </button>
 
-          <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white/95 shadow-lg backdrop-blur-md dark:border-teal-400/25 dark:bg-[#08171e]/90">
+          <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white/95 shadow-lg backdrop-blur-md dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92">
             <button
               type="button"
               onClick={handleZoomIn}
               aria-label="Zoom in"
-              className="flex h-9 w-9 items-center justify-center border-b border-slate-200/80 text-slate-700 transition hover:bg-slate-100 dark:border-teal-400/15 dark:text-slate-100 dark:hover:bg-white/[0.08]"
+              className="flex h-9 w-9 items-center justify-center border-b border-slate-200/80 text-slate-700 transition hover:bg-slate-100 dark:border-[#32CD32]/20 dark:text-slate-100 dark:hover:bg-white/[0.08]"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -636,7 +887,7 @@ export function MapView({
               onClick={handleRecenter}
               title="Re-center map on search location"
               aria-label="Re-center map on search location"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-white/95 text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-400/40 dark:border-teal-400/25 dark:bg-[#08171e]/90 dark:text-[#2dd4bf] dark:hover:bg-[#0d242d]"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-white/95 text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92 dark:text-[#32CD32] dark:hover:bg-[#141518]"
             >
               <Crosshair className="h-4 w-4" />
             </button>
@@ -650,20 +901,22 @@ export function MapView({
           type="button"
           onClick={handleToggle3D}
           aria-pressed={is3DMode}
-          className="absolute bottom-6 right-3.5 z-20 inline-flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/95 px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xl backdrop-blur-xl transition hover:border-teal-400/50 focus:outline-none focus:ring-2 focus:ring-teal-400/40 dark:border-teal-400/25 dark:bg-[#08171e]/90 dark:text-white"
+          className="absolute bottom-6 right-3.5 z-20 inline-flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/95 px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xl backdrop-blur-xl transition hover:border-[#32CD32]/60 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45 dark:border-[#32CD32]/30 dark:bg-[#0B0B0C]/92 dark:text-white"
         >
-          <Box className="h-4 w-4 text-teal-600 dark:text-[#2dd4bf]" />
+          <Box className="h-4 w-4 text-emerald-600 dark:text-[#32CD32]" />
           <span>View in 3D</span>
           <span
             className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${
               is3DMode
-                ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4]'
+                ? 'bg-[#32CD32]'
                 : 'bg-slate-300 dark:bg-white/15'
             }`}
           >
             <span
-              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition ${
-                is3DMode ? 'translate-x-4' : 'translate-x-1'
+              className={`inline-block h-3.5 w-3.5 transform rounded-full shadow-xs transition ${
+                is3DMode
+                  ? 'translate-x-4 bg-[#0B0B0C]'
+                  : 'translate-x-1 bg-white'
               }`}
             />
           </span>

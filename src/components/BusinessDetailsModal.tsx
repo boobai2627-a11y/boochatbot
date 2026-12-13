@@ -19,9 +19,10 @@ import { getCategoryDef } from '../config/categories';
 import {
   buildPlacePhotoUrl,
   fetchDrivingTravelTime,
+  fetchPlacePhotosById,
   type DrivingTravelInfo,
 } from '../services/googlePlaces';
-import type { LocationPoint, PlaceResult } from '../types/business';
+import type { LocationPoint, PlacePhoto, PlaceResult } from '../types/business';
 import { formatDistance } from '../utils/distance';
 
 interface BusinessDetailsModalProps {
@@ -50,6 +51,10 @@ export function BusinessDetailsModal({
   const [travelResult, setTravelResult] = useState<{
     placeId: string;
     info: DrivingTravelInfo | null;
+  } | null>(null);
+  const [fetchedPhotos, setFetchedPhotos] = useState<{
+    placeId: string;
+    photos: PlacePhoto[];
   } | null>(null);
 
   if ((place?.id ?? null) !== prevPlaceId) {
@@ -87,6 +92,18 @@ export function BusinessDetailsModal({
     };
   }, [place, centerLocation]);
 
+  useEffect(() => {
+    if (!place || (place.photos && place.photos.length > 0)) return;
+    const controller = new AbortController();
+    const targetId = place.id;
+    fetchPlacePhotosById(targetId, controller.signal).then((extraPhotos) => {
+      if (!controller.signal.aborted) {
+        setFetchedPhotos({ placeId: targetId, photos: extraPhotos });
+      }
+    });
+    return () => controller.abort();
+  }, [place]);
+
   const isLoadingTravel = Boolean(
     place && centerLocation && travelResult?.placeId !== place.id,
   );
@@ -101,7 +118,12 @@ export function BusinessDetailsModal({
   if (!place) return null;
 
   const category = getCategoryDef(place.categoryId);
-  const photos = place.photos ?? [];
+  const photos =
+    place.photos && place.photos.length > 0
+      ? place.photos
+      : fetchedPhotos?.placeId === place.id
+        ? fetchedPhotos.photos
+        : [];
   const hasPhotos = photos.length > 0;
   const safePhotoIndex = hasPhotos
     ? Math.min(activePhotoIndex, photos.length - 1)
@@ -127,7 +149,7 @@ export function BusinessDetailsModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-[#111115]"
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-[#32CD32]/25 dark:bg-[#0B0B0C]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -168,10 +190,10 @@ export function BusinessDetailsModal({
 
         {/* Scrollable Content */}
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4 text-sm">
-          {/* Genuine Photo Gallery (shown only when Google Places supplies photos) */}
-          {hasPhotos && activePhotoUrl && (
+          {/* Genuine Photo Gallery or Direct Google Maps Photos Link */}
+          {hasPhotos && activePhotoUrl ? (
             <section aria-label="Business photo gallery" className="space-y-2">
-              <div className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-[#17171c]">
+              <div className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 dark:border-[#32CD32]/25 dark:bg-[#141518]">
                 <img
                   src={activePhotoUrl}
                   alt={`${place.name} photo ${safePhotoIndex + 1} of ${photos.length}`}
@@ -221,7 +243,7 @@ export function BusinessDetailsModal({
                         aria-label={`View photo ${idx + 1}`}
                         className={`h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${
                           idx === safePhotoIndex
-                            ? 'border-teal-500 ring-2 ring-teal-500/30'
+                            ? 'border-[#32CD32] ring-2 ring-[#32CD32]/35'
                             : 'border-transparent opacity-75 hover:opacity-100'
                         }`}
                       >
@@ -242,6 +264,21 @@ export function BusinessDetailsModal({
                 </p>
               )}
             </section>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50/70 px-3.5 py-2.5 text-xs dark:border-[#32CD32]/20 dark:bg-[#141518]">
+              <span className="text-zinc-600 dark:text-zinc-300">
+                Real Google Places photos are not returned by the current API key or this listing has no uploaded photos.
+              </span>
+              <a
+                href={place.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#32CD32] px-3 py-1 text-[11px] font-bold text-[#0B0B0C] transition hover:brightness-110"
+              >
+                <span>View Photos on Google Maps</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
           )}
 
           {/* Distance & Travel Time Metrics (clearly separated, never conflated) */}
@@ -479,7 +516,7 @@ export function BusinessDetailsModal({
             href={place.googleMapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-zinc-700 focus:outline-none focus:ring-2 focus:ring-teal-500/40 dark:bg-teal-600 dark:hover:bg-teal-500"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#32CD32] px-4 py-2 text-xs font-bold text-[#0B0B0C] shadow-[0_0_16px_rgba(50,205,50,0.3)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[#32CD32]/45"
           >
             <ExternalLink className="h-4 w-4" />
             <span>Google Maps Directions</span>
