@@ -784,7 +784,7 @@ export function App() {
         const message =
           err instanceof Error
             ? err.message
-            : 'Failed to fetch nearby places from Google Places.';
+            : 'Failed to fetch nearby places from OpenStreetMap.';
         setErrorBanner(message);
         setPlaces([]);
         throw err;
@@ -1440,7 +1440,7 @@ export function App() {
       if (found.length === 0) {
         appendMessage({
           role: 'assistant',
-          text: `I searched Google Places for ${catLabel.toLowerCase()} within ${distLabel} of ${targetPoint.label}, but no matching listings were found.\n\nTry increasing the radius or switching to "All Places".`,
+          text: `I searched OpenStreetMap for ${catLabel.toLowerCase()} within ${distLabel} of ${targetPoint.label}, but no matching listings were found.\n\nTry increasing the radius or switching to "All Places".`,
           suggestions: [
             'Within 5 km',
             `All places near ${targetPoint.label}`,
@@ -1758,12 +1758,12 @@ export function App() {
                     : liveLocationStatus === 'active' && activeLocation
                       ? `Live Location ON — Showing real nearby places around ${activeLocation.label}`
                       : liveLocationStatus === 'locating'
-                        ? 'Detecting your live location — allow browser permission to show nearby shops on Google Maps...'
+                        ? 'Detecting your live location — allow browser permission to show nearby shops on the map...'
                         : liveLocationStatus === 'denied' ||
                             liveLocationStatus === 'unavailable'
                           ? liveLocationNotice ||
                             'Turn on location access to automatically show nearby shops around you.'
-                          : 'Turn on live Google location to automatically discover nearby shops around you on the map.'}
+                          : 'Turn on live location to automatically discover nearby shops around you on the map.'}
                 </span>
               </div>
 

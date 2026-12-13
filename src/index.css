@@ -102,3 +102,34 @@
 .dark .gm-style button.gm-ui-hover-effect > span {
   background-color: #32CD32 !important;
 }
+
+/* Leaflet map & popup dark mode polish (#0B0B0C + #32CD32) */
+.leaflet-container {
+  font-family: inherit;
+  background: #0B0B0C;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 16px !important;
+  box-shadow: 0 16px 36px -8px rgb(0 0 0 / 0.55) !important;
+}
+
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background-color: #0B0B0C !important;
+  color: #f4f4f5 !important;
+  border: 1px solid rgba(50, 205, 50, 0.35);
+}
+
+.dark .leaflet-popup-close-button {
+  color: #32CD32 !important;
+}
+
+.dark .leaflet-control-attribution {
+  background: rgba(11, 11, 12, 0.85) !important;
+  color: #a1a1aa !important;
+}
+
+.dark .leaflet-control-attribution a {
+  color: #32CD32 !important;
+}
