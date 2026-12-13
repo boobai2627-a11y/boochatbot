@@ -1,4 +1,13 @@
-import { AlertTriangle, Crosshair, Loader2, MapPin } from 'lucide-react';
+import {
+  AlertTriangle,
+  Box,
+  Compass,
+  Crosshair,
+  Loader2,
+  MapPin,
+  Minus,
+  Plus,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getCategoryDef } from '../config/categories';
 import { loadGoogleMapsApi } from '../services/googleMapsLoader';
@@ -24,43 +33,43 @@ interface MapViewProps {
 const DEFAULT_CENTER = { lat: 11.7384, lng: 78.9639 }; // Tamil Nadu / Kallakurichi region fallback
 
 const DARK_NAVY_MAP_STYLES: google.maps.MapTypeStyle[] = [
-  { elementType: 'geometry', stylers: [{ color: '#141418' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#141418' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#a1a1aa' }] },
+  { elementType: 'geometry', stylers: [{ color: '#071419' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#071419' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#94b8c4' }] },
   {
     featureType: 'administrative.locality',
     elementType: 'labels.text.fill',
-    stylers: [{ color: '#f4f4f5' }],
+    stylers: [{ color: '#e0f2fe' }],
   },
   {
     featureType: 'poi',
     elementType: 'labels.text.fill',
-    stylers: [{ color: '#a1a1aa' }],
+    stylers: [{ color: '#8bb8c5' }],
   },
   {
     featureType: 'poi.park',
     elementType: 'geometry',
-    stylers: [{ color: '#142622' }],
+    stylers: [{ color: '#0a2220' }],
   },
   {
     featureType: 'road',
     elementType: 'geometry',
-    stylers: [{ color: '#222228' }],
+    stylers: [{ color: '#0d232b' }],
   },
   {
     featureType: 'road',
     elementType: 'geometry.stroke',
-    stylers: [{ color: '#111115' }],
+    stylers: [{ color: '#050e12' }],
   },
   {
     featureType: 'road.highway',
     elementType: 'geometry',
-    stylers: [{ color: '#32323a' }],
+    stylers: [{ color: '#133642' }],
   },
   {
     featureType: 'water',
     elementType: 'geometry',
-    stylers: [{ color: '#09090d' }],
+    stylers: [{ color: '#040b0e' }],
   },
 ];
 
@@ -161,6 +170,7 @@ export function MapView({
 
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [is3DMode, setIs3DMode] = useState(false);
 
   useEffect(() => {
     onSelectPlaceRef.current = onSelectPlace;
@@ -185,7 +195,8 @@ export function MapView({
           styles: theme === 'dark' ? DARK_NAVY_MAP_STYLES : null,
           mapTypeControl: false,
           streetViewControl: false,
-          fullscreenControl: true,
+          fullscreenControl: false,
+          zoomControl: false,
         });
 
         mapRef.current = map;
@@ -489,11 +500,49 @@ export function MapView({
     const map = mapRef.current;
     if (!map || !centerLocation) return;
     map.panTo({ lat: centerLocation.lat, lng: centerLocation.lon });
-    map.setZoom(13);
+    map.setZoom(14);
+  };
+
+  const handleZoomIn = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.setZoom((map.getZoom() ?? 13) + 1);
+  };
+
+  const handleZoomOut = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.setZoom(Math.max(2, (map.getZoom() ?? 13) - 1));
+  };
+
+  const handleResetNorth = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.setHeading(0);
+    if (is3DMode) {
+      map.setTilt(45);
+    }
+  };
+
+  const handleToggle3D = () => {
+    const map = mapRef.current;
+    const next = !is3DMode;
+    setIs3DMode(next);
+    if (!map) return;
+    if (next) {
+      map.setTilt(45);
+      map.setHeading(20);
+      if ((map.getZoom() ?? 12) < 16) {
+        map.setZoom(16);
+      }
+    } else {
+      map.setTilt(0);
+      map.setHeading(0);
+    }
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-zinc-100 dark:bg-[#09090b]">
+    <div className="relative h-full w-full overflow-hidden bg-slate-100 dark:bg-[#050c10]">
       <div
         ref={mapContainerRef}
         className="h-full w-full"
@@ -502,46 +551,123 @@ export function MapView({
       />
 
       {!mapReady && !mapError && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-zinc-100/90 text-xs text-zinc-600 dark:bg-[#09090b]/90 dark:text-zinc-300">
-          <Loader2 className="mb-2 h-6 w-6 animate-spin text-teal-600 dark:text-teal-400" />
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-100/90 text-xs text-slate-600 dark:bg-[#050c10]/90 dark:text-slate-300">
+          <Loader2 className="mb-2 h-6 w-6 animate-spin text-teal-600 dark:text-[#2dd4bf]" />
           <span>Loading Google Maps...</span>
         </div>
       )}
 
       {mapError && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-zinc-100 p-6 text-center dark:bg-[#09090b]">
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-100 p-6 text-center dark:bg-[#050c10]">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
             <AlertTriangle className="h-6 w-6" />
           </div>
-          <h3 className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
+          <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
             Google Map Unavailable
           </h3>
-          <p className="mt-1 max-w-sm text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
+          <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-600 dark:text-slate-300">
             {mapError}
           </p>
         </div>
       )}
 
-      {/* Active Location Pill & Re-center Button (only when a location is active so the map stays clean) */}
+      {/* Top-Left Active Location Pill */}
       {centerLocation && (
-        <div className="pointer-events-none absolute left-3 right-14 top-3 z-20 flex items-start justify-between gap-2">
-          <div className="pointer-events-auto inline-flex max-w-[75%] items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white/95 px-3 py-1.5 text-xs font-medium text-zinc-800 shadow-md backdrop-blur-md dark:border-zinc-700/80 dark:bg-[#141418]/90 dark:text-zinc-100">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
+        <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2">
+          <div className="pointer-events-auto inline-flex max-w-[240px] items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-lg backdrop-blur-md dark:border-teal-400/25 dark:bg-[#08171e]/90 dark:text-slate-100 sm:max-w-xs">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-[#2dd4bf]" />
             <span className="truncate">{centerLocation.label}</span>
           </div>
+        </div>
+      )}
 
-          {mapReady && (
+      {/* Top-Right Compass Button */}
+      {mapReady && (
+        <button
+          type="button"
+          onClick={handleResetNorth}
+          title="Reset compass orientation"
+          aria-label="Reset compass north"
+          className="absolute right-3.5 top-3.5 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200/90 bg-white/95 text-rose-500 shadow-lg backdrop-blur-md transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-teal-400/40 dark:border-teal-400/25 dark:bg-[#08171e]/90"
+        >
+          <Compass className="h-5 w-5" />
+        </button>
+      )}
+
+      {/* Right-Edge Vertical Map Controls (3D, +, -, Re-center) */}
+      {mapReady && (
+        <div className="absolute bottom-20 right-3.5 z-20 flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={handleToggle3D}
+            aria-pressed={is3DMode}
+            aria-label="Toggle 3D tilt view"
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border text-[11px] font-bold shadow-lg backdrop-blur-md transition focus:outline-none focus:ring-2 focus:ring-teal-400/40 ${
+              is3DMode
+                ? 'border-teal-400 bg-gradient-to-br from-[#2dd4bf] to-[#06b6d4] text-slate-950'
+                : 'border-slate-200/90 bg-white/95 text-slate-700 hover:bg-slate-50 dark:border-teal-400/25 dark:bg-[#08171e]/90 dark:text-teal-200 dark:hover:bg-[#0d242d]'
+            }`}
+          >
+            3D
+          </button>
+
+          <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white/95 shadow-lg backdrop-blur-md dark:border-teal-400/25 dark:bg-[#08171e]/90">
+            <button
+              type="button"
+              onClick={handleZoomIn}
+              aria-label="Zoom in"
+              className="flex h-9 w-9 items-center justify-center border-b border-slate-200/80 text-slate-700 transition hover:bg-slate-100 dark:border-teal-400/15 dark:text-slate-100 dark:hover:bg-white/[0.08]"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleZoomOut}
+              aria-label="Zoom out"
+              className="flex h-9 w-9 items-center justify-center text-slate-700 transition hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/[0.08]"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+          </div>
+
+          {centerLocation && (
             <button
               type="button"
               onClick={handleRecenter}
+              title="Re-center map on search location"
               aria-label="Re-center map on search location"
-              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 bg-white/95 px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-md backdrop-blur-md transition hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-teal-500/40 dark:border-zinc-700/80 dark:bg-[#141418]/90 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-white/95 text-slate-700 shadow-lg backdrop-blur-md transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-400/40 dark:border-teal-400/25 dark:bg-[#08171e]/90 dark:text-[#2dd4bf] dark:hover:bg-[#0d242d]"
             >
-              <Crosshair className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-              <span className="hidden sm:inline">Re-center</span>
+              <Crosshair className="h-4 w-4" />
             </button>
           )}
         </div>
+      )}
+
+      {/* Bottom-Right "View in 3D" Switch Pill */}
+      {mapReady && (
+        <button
+          type="button"
+          onClick={handleToggle3D}
+          aria-pressed={is3DMode}
+          className="absolute bottom-6 right-3.5 z-20 inline-flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/95 px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-xl backdrop-blur-xl transition hover:border-teal-400/50 focus:outline-none focus:ring-2 focus:ring-teal-400/40 dark:border-teal-400/25 dark:bg-[#08171e]/90 dark:text-white"
+        >
+          <Box className="h-4 w-4 text-teal-600 dark:text-[#2dd4bf]" />
+          <span>View in 3D</span>
+          <span
+            className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${
+              is3DMode
+                ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4]'
+                : 'bg-slate-300 dark:bg-white/15'
+            }`}
+          >
+            <span
+              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition ${
+                is3DMode ? 'translate-x-4' : 'translate-x-1'
+              }`}
+            />
+          </span>
+        </button>
       )}
     </div>
   );

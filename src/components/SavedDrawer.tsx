@@ -16,6 +16,7 @@ import { formatDistance } from '../utils/distance';
 
 interface SavedDrawerProps {
   isOpen: boolean;
+  initialTab?: 'favorites' | 'recent';
   favorites: PlaceResult[];
   recentSearches: RecentSearch[];
   onClose: () => void;
@@ -28,6 +29,7 @@ interface SavedDrawerProps {
 
 export function SavedDrawer({
   isOpen,
+  initialTab = 'favorites',
   favorites,
   recentSearches,
   onClose,
@@ -37,7 +39,15 @@ export function SavedDrawer({
   onRunRecentSearch,
   onClearRecentSearches,
 }: SavedDrawerProps) {
-  const [tab, setTab] = useState<'favorites' | 'recent'>('favorites');
+  const [tab, setTab] = useState<'favorites' | 'recent'>(initialTab);
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+
+  if (isOpen && !prevOpen) {
+    setPrevOpen(true);
+    setTab(initialTab);
+  } else if (!isOpen && prevOpen) {
+    setPrevOpen(false);
+  }
 
   useEffect(() => {
     if (!isOpen) return;

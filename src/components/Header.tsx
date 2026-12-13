@@ -1,8 +1,10 @@
 import {
+  ArrowRight,
   Bookmark,
   Compass,
   Loader2,
   MapPin,
+  Menu,
   Moon,
   Navigation,
   Radio,
@@ -36,6 +38,7 @@ interface HeaderProps {
   onOpenSaved: () => void;
   onOpenShare: () => void;
   onToggleTheme: () => void;
+  onOpenMobileMenu?: () => void;
 }
 
 export function Header({
@@ -55,6 +58,7 @@ export function Header({
   onOpenSaved,
   onOpenShare,
   onToggleTheme,
+  onOpenMobileMenu,
 }: HeaderProps) {
   const [editedQuery, setEditedQuery] = useState<string | null>(null);
   const [prevLocation, setPrevLocation] = useState<LocationPoint | null>(
@@ -177,39 +181,39 @@ export function Header({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/85 backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#0b0c10]/85">
-      <div className="mx-auto flex max-w-[1640px] flex-wrap items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
-        {/* Brand Mark */}
-        <div className="flex shrink-0 items-center gap-2.5">
-          <div className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-teal-500/30 bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-sm shadow-teal-500/20">
-            <Compass className="h-[18px] w-[18px]" aria-hidden="true" />
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl dark:border-teal-400/15 dark:bg-[#071318]/80">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 sm:px-5">
+        {/* Compact Brand / Mobile Menu (Desktop brand lives in Sidebar rail) */}
+        <div className="flex shrink-0 items-center gap-2 lg:hidden">
+          {onOpenMobileMenu && (
+            <button
+              type="button"
+              onClick={onOpenMobileMenu}
+              aria-label="Open navigation menu"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 dark:border-teal-400/20 dark:bg-[#0a1c22] dark:text-teal-200"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+          )}
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#2dd4bf] to-[#0284c7] text-slate-950">
+            <Compass className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div className="leading-tight">
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-[15px] font-bold tracking-tight text-zinc-900 dark:text-white sm:text-base">
-                NearMe
-              </h1>
-              <span className="rounded-md border border-teal-500/20 bg-teal-500/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-teal-700 dark:text-teal-300">
-                Places
-              </span>
-            </div>
-            <p className="hidden text-[11px] text-zinc-500 dark:text-zinc-400 sm:block">
-              Real-time local discovery
-            </p>
-          </div>
+          <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+            NearMe
+          </span>
         </div>
 
-        {/* Unified SaaS Search Bar */}
+        {/* Pill Search Bar */}
         <div
           ref={containerRef}
           className="relative order-3 w-full min-w-0 sm:order-2 sm:w-auto sm:flex-1 sm:max-w-xl"
         >
           <form
             onSubmit={handleFormSubmit}
-            className="flex items-center rounded-xl border border-zinc-200/90 bg-zinc-100/70 p-1 pl-3 shadow-2xs transition focus-within:border-teal-500/70 focus-within:bg-white focus-within:ring-2 focus-within:ring-teal-500/20 dark:border-white/[0.09] dark:bg-white/[0.04] dark:focus-within:border-teal-400/60 dark:focus-within:bg-[#13151b]"
+            className="flex items-center rounded-full border border-slate-200/90 bg-slate-100/80 p-1 pl-4 shadow-sm transition focus-within:border-teal-500/70 focus-within:bg-white focus-within:ring-2 focus-within:ring-teal-400/25 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:shadow-[0_0_24px_rgba(20,184,166,0.08)] dark:focus-within:border-teal-400/60 dark:focus-within:bg-[#0c232b]"
           >
             <Search
-              className="mr-2 h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500"
+              className="mr-2.5 h-4 w-4 shrink-0 text-slate-400 dark:text-teal-300/70"
               aria-hidden="true"
             />
             <input
@@ -221,16 +225,16 @@ export function Header({
                 if (suggestions.length > 0) setDropdownOpen(true);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Search town, area, landmark, or 6-digit PIN..."
+              placeholder="Search for shops, restaurants, services, or 6-digit PIN..."
               aria-label="Search location by city, town, area, landmark, or 6-digit PIN code"
               aria-autocomplete="list"
               aria-expanded={dropdownOpen}
-              className="min-w-0 flex-1 bg-transparent py-1 pr-2 text-[13px] font-medium text-zinc-900 placeholder:font-normal placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100 dark:placeholder:text-zinc-500"
+              className="min-w-0 flex-1 bg-transparent py-1 pr-2 text-[13px] font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-400/80"
             />
             <div className="flex shrink-0 items-center gap-1">
               {(isSuggesting || isSearchingPlaces) && (
                 <Loader2
-                  className="mr-1 h-4 w-4 animate-spin text-teal-600 dark:text-teal-400"
+                  className="mr-1 h-4 w-4 animate-spin text-teal-600 dark:text-[#2dd4bf]"
                   aria-label="Loading"
                 />
               )}
@@ -245,7 +249,7 @@ export function Header({
                     inputRef.current?.focus();
                   }}
                   aria-label="Clear location search"
-                  className="rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-white/10 dark:hover:text-zinc-200"
+                  className="rounded-full p-1 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -253,9 +257,10 @@ export function Header({
               <button
                 type="submit"
                 disabled={isSearchingPlaces}
-                className="shrink-0 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-700 focus:outline-none focus:ring-2 focus:ring-teal-500/40 disabled:opacity-60 dark:bg-teal-500 dark:text-zinc-950 dark:hover:bg-teal-400"
+                aria-label="Search location"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950 shadow-[0_0_16px_rgba(45,212,191,0.45)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-teal-400 disabled:opacity-60"
               >
-                Search
+                <ArrowRight className="h-4 w-4 stroke-[2.5]" />
               </button>
             </div>
           </form>
@@ -265,7 +270,7 @@ export function Header({
             <ul
               role="listbox"
               aria-label="Location suggestions"
-              className="absolute left-0 right-0 z-50 mt-2 max-h-64 overflow-y-auto rounded-xl border border-zinc-200 bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-white/[0.1] dark:bg-[#14161c]/95"
+              className="absolute left-0 right-0 z-50 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-teal-400/20 dark:bg-[#09181f]/95"
             >
               {suggestions.map((item, idx) => (
                 <li
@@ -276,16 +281,16 @@ export function Header({
                   <button
                     type="button"
                     onClick={() => handleSelectItem(item)}
-                    className={`flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition ${
+                    className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition ${
                       idx === highlightedIdx
-                        ? 'bg-teal-50 text-teal-950 dark:bg-teal-500/15 dark:text-teal-100'
-                        : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-white/[0.06]'
+                        ? 'bg-teal-50 text-teal-950 dark:bg-teal-400/15 dark:text-teal-100'
+                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.06]'
                     }`}
                   >
-                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-teal-600 dark:text-[#2dd4bf]" />
                     <div className="min-w-0">
                       <div className="truncate font-medium">{item.label}</div>
-                      <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+                      <div className="truncate text-xs text-slate-500 dark:text-slate-400">
                         {item.displayName}
                       </div>
                     </div>
@@ -303,41 +308,36 @@ export function Header({
             onClick={onRequestGeolocation}
             disabled={isLocating}
             aria-label="Use my current GPS location"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 text-xs font-medium text-zinc-700 shadow-2xs transition hover:border-zinc-300 hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-teal-500/30 disabled:opacity-60 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/[0.15] dark:hover:bg-white/[0.08] sm:px-3"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-teal-400/50 hover:bg-teal-50/40 focus:outline-none focus:ring-2 focus:ring-teal-400/30 disabled:opacity-60 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:text-slate-100 dark:hover:border-teal-400/50 dark:hover:bg-[#0e262e]"
           >
             {isLocating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-teal-600 dark:text-teal-400" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-teal-600 dark:text-[#2dd4bf]" />
             ) : (
-              <Navigation className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+              <Navigation className="h-3.5 w-3.5 text-teal-600 dark:text-[#2dd4bf]" />
             )}
             <span className="hidden lg:inline">Use My Location</span>
             <span className="lg:hidden">Near Me</span>
           </button>
 
-          <label className="flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 text-xs font-medium text-zinc-500 shadow-2xs transition hover:border-zinc-300 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:border-white/[0.15]">
+          <label className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-500 shadow-2xs transition hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:text-slate-300 dark:hover:border-teal-400/45">
             <span className="hidden md:inline">Radius</span>
             <select
               value={radiusMeters}
               onChange={(e) => onRadiusChange(Number(e.target.value))}
               aria-label="Search radius"
-              className="cursor-pointer bg-transparent text-xs font-semibold text-zinc-900 focus:outline-none dark:text-zinc-100"
+              className="cursor-pointer bg-transparent text-xs font-semibold text-slate-900 focus:outline-none dark:text-white"
             >
               {RADIUS_OPTIONS.map((opt) => (
                 <option
                   key={opt.value}
                   value={opt.value}
-                  className="bg-white text-zinc-900 dark:bg-[#14161c] dark:text-zinc-100"
+                  className="bg-white text-slate-900 dark:bg-[#09181f] dark:text-slate-100"
                 >
                   {opt.label}
                 </option>
               ))}
             </select>
           </label>
-
-          <span
-            className="mx-0.5 hidden h-5 w-px bg-zinc-200 dark:bg-white/[0.08] sm:inline-block"
-            aria-hidden="true"
-          />
 
           <button
             type="button"
@@ -347,17 +347,17 @@ export function Header({
                 ? 'Live location sharing is active — open Share Location'
                 : 'Open Share Location'
             }
-            className={`relative inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium shadow-2xs transition focus:outline-none focus:ring-2 focus:ring-teal-500/30 sm:px-3 ${
+            className={`relative inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium shadow-2xs transition focus:outline-none focus:ring-2 focus:ring-teal-400/30 ${
               isSharingActive
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200'
-                : 'border-zinc-200/90 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/[0.15] dark:hover:bg-white/[0.08]'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-200'
+                : 'border-slate-200/90 bg-white text-slate-700 hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:text-slate-100 dark:hover:border-teal-400/45 dark:hover:bg-[#0e262e]'
             }`}
           >
             <Radio
               className={`h-3.5 w-3.5 ${
                 isSharingActive
                   ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-zinc-500 dark:text-zinc-400'
+                  : 'text-slate-500 dark:text-teal-300/80'
               }`}
               aria-hidden="true"
             />
@@ -376,12 +376,12 @@ export function Header({
             type="button"
             onClick={onOpenSaved}
             aria-label={`Open saved places (${favoritesCount} favorites, ${recentCount} recent searches)`}
-            className="relative inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white px-2.5 text-xs font-medium text-zinc-700 shadow-2xs transition hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-teal-500/30 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/[0.15] dark:hover:bg-white/[0.08] sm:px-3"
+            className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:text-slate-100 dark:hover:border-teal-400/45 dark:hover:bg-[#0e262e]"
           >
-            <Bookmark className="h-3.5 w-3.5 text-amber-500" />
+            <Bookmark className="h-3.5 w-3.5 text-amber-400" />
             <span className="hidden sm:inline">Saved</span>
             {favoritesCount > 0 && (
-              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-900 px-1 text-[10px] font-semibold tabular-nums text-white dark:bg-teal-500 dark:text-zinc-950">
+              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-teal-500 px-1 text-[10px] font-bold tabular-nums text-slate-950">
                 {favoritesCount}
               </span>
             )}
@@ -392,12 +392,12 @@ export function Header({
             onClick={onToggleTheme}
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
             title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200/90 bg-white text-zinc-700 shadow-2xs transition hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-teal-500/30 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/[0.15] dark:hover:bg-white/[0.08]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/90 bg-white text-slate-700 shadow-2xs transition hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#0a1c22]/90 dark:text-slate-100 dark:hover:border-teal-400/45 dark:hover:bg-[#0e262e]"
           >
             {theme === 'dark' ? (
               <Sun className="h-4 w-4 text-amber-400" />
             ) : (
-              <Moon className="h-4 w-4 text-zinc-600" />
+              <Moon className="h-4 w-4 text-slate-600" />
             )}
           </button>
         </div>

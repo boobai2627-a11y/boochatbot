@@ -1,142 +1,291 @@
-import { ArrowUpDown, ChevronRight, Filter, X } from 'lucide-react';
-import { useRef } from 'react';
-import { CATEGORIES } from '../config/categories';
+import {
+  ArrowUpDown,
+  ChevronDown,
+  Coffee,
+  Cross,
+  Filter,
+  GraduationCap,
+  Landmark,
+  LayoutGrid,
+  List as ListIcon,
+  Plane,
+  Pill,
+  School,
+  ShoppingBag,
+  Smartphone,
+  Store,
+  Train,
+  Utensils,
+  Wrench,
+  X,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { CATEGORIES, getCategoryDef } from '../config/categories';
 import type { BusinessCategoryId, SortOption } from '../types/business';
 
-interface FilterBarProps {
+export type ResultsViewMode = 'list' | 'grid';
+
+const PRIMARY_CATEGORY_IDS: BusinessCategoryId[] = [
+  'all',
+  'restaurant',
+  'cafe',
+  'grocery',
+  'hospital',
+];
+
+function getCategoryIcon(id: BusinessCategoryId) {
+  switch (id) {
+    case 'all':
+      return LayoutGrid;
+    case 'restaurant':
+      return Utensils;
+    case 'cafe':
+      return Coffee;
+    case 'grocery':
+      return Store;
+    case 'mobile':
+      return Smartphone;
+    case 'pharmacy':
+      return Pill;
+    case 'mall':
+      return ShoppingBag;
+    case 'hospital':
+      return Cross;
+    case 'school':
+      return School;
+    case 'college':
+      return GraduationCap;
+    case 'railway':
+      return Train;
+    case 'airport':
+      return Plane;
+    case 'temple':
+      return Landmark;
+    default:
+      return Wrench;
+  }
+}
+
+interface CategoryStripProps {
   selectedCategory: BusinessCategoryId;
   fetchedCategoryScope: BusinessCategoryId;
-  sortBy: SortOption;
-  textFilter: string;
   totalCount: number;
-  filteredCount: number;
   categoryCounts: Partial<Record<BusinessCategoryId, number>>;
   onCategoryChange: (categoryId: BusinessCategoryId) => void;
+}
+
+export function CategoryStrip({
+  selectedCategory,
+  fetchedCategoryScope,
+  totalCount,
+  categoryCounts,
+  onCategoryChange,
+}: CategoryStripProps) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const primaryCats = CATEGORIES.filter((c) =>
+    PRIMARY_CATEGORY_IDS.includes(c.id),
+  );
+  const moreCats = CATEGORIES.filter(
+    (c) => !PRIMARY_CATEGORY_IDS.includes(c.id),
+  );
+  const activeIsInMore = moreCats.some((c) => c.id === selectedCategory);
+  const activeMoreDef = activeIsInMore
+    ? getCategoryDef(selectedCategory)
+    : null;
+
+  return (
+    <div className="relative z-20 flex flex-wrap items-center gap-2 px-4 py-2.5">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="tablist"
+        aria-label="Business category filters"
+      >
+        {primaryCats.map((cat) => {
+          const isActive = selectedCategory === cat.id;
+          const Icon = getCategoryIcon(cat.id);
+          const rawCount =
+            cat.id === 'all' ? totalCount : (categoryCounts[cat.id] ?? 0);
+          const showCount =
+            totalCount > 0 &&
+            (fetchedCategoryScope === 'all' ||
+              fetchedCategoryScope === cat.id);
+
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => onCategoryChange(cat.id)}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-teal-400/40 ${
+                isActive
+                  ? 'border-white bg-white text-slate-950 shadow-[0_4px_18px_rgba(255,255,255,0.2)]'
+                  : 'border-slate-200/90 bg-white/85 text-slate-700 hover:border-teal-400/40 hover:bg-white dark:border-teal-400/20 dark:bg-[#091920]/85 dark:text-slate-100 dark:hover:border-teal-400/50 dark:hover:bg-[#0e2630]'
+              }`}
+            >
+              <Icon
+                className="h-3.5 w-3.5 shrink-0"
+                style={{
+                  color: isActive ? '#0f172a' : cat.markerColor,
+                }}
+                aria-hidden="true"
+              />
+              <span>{cat.shortLabel}</span>
+              {showCount && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold tabular-nums ${
+                    isActive
+                      ? 'bg-slate-200 text-slate-900'
+                      : 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-teal-200'
+                  }`}
+                >
+                  {rawCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
+
+        {/* More Categories Dropdown */}
+        <div ref={moreRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((o) => !o)}
+            aria-expanded={moreOpen}
+            aria-haspopup="menu"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-teal-400/40 ${
+              activeIsInMore
+                ? 'border-white bg-white text-slate-950 shadow-[0_4px_18px_rgba(255,255,255,0.2)]'
+                : 'border-slate-200/90 bg-white/85 text-slate-700 hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#091920]/85 dark:text-slate-100 dark:hover:border-teal-400/50 dark:hover:bg-[#0e2630]'
+            }`}
+          >
+            <span>{activeMoreDef ? activeMoreDef.shortLabel : 'More'}</span>
+            {activeMoreDef &&
+              totalCount > 0 &&
+              (fetchedCategoryScope === 'all' ||
+                fetchedCategoryScope === activeMoreDef.id) && (
+                <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-900">
+                  {categoryCounts[activeMoreDef.id] ?? 0}
+                </span>
+              )}
+            <ChevronDown className="h-3.5 w-3.5 opacity-75" />
+          </button>
+
+          {moreOpen && (
+            <div
+              role="menu"
+              aria-label="More place categories"
+              className="absolute left-0 top-full z-50 mt-2 grid w-64 grid-cols-1 gap-1 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-2xl backdrop-blur-xl dark:border-teal-400/20 dark:bg-[#09181f]/95 sm:w-72 sm:grid-cols-2"
+            >
+              {moreCats.map((cat) => {
+                const Icon = getCategoryIcon(cat.id);
+                const isActive = selectedCategory === cat.id;
+                const count = categoryCounts[cat.id] ?? 0;
+                const showCount =
+                  totalCount > 0 &&
+                  (fetchedCategoryScope === 'all' ||
+                    fetchedCategoryScope === cat.id);
+
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onCategoryChange(cat.id);
+                      setMoreOpen(false);
+                    }}
+                    className={`flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition ${
+                      isActive
+                        ? 'bg-teal-500/20 text-teal-900 dark:bg-teal-400/20 dark:text-white'
+                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Icon
+                        className="h-3.5 w-3.5 shrink-0"
+                        style={{ color: cat.markerColor }}
+                      />
+                      <span className="truncate">{cat.shortLabel}</span>
+                    </span>
+                    {showCount && (
+                      <span className="shrink-0 rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-700 dark:bg-white/10 dark:text-teal-200">
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface FilterBarProps {
+  sortBy: SortOption;
+  textFilter: string;
+  filteredCount: number;
+  viewMode: ResultsViewMode;
   onSortChange: (sortBy: SortOption) => void;
   onTextFilterChange: (text: string) => void;
+  onViewModeChange: (mode: ResultsViewMode) => void;
 }
 
 export function FilterBar({
-  selectedCategory,
-  fetchedCategoryScope,
   sortBy,
   textFilter,
-  totalCount,
   filteredCount,
-  categoryCounts,
-  onCategoryChange,
+  viewMode,
   onSortChange,
   onTextFilterChange,
+  onViewModeChange,
 }: FilterBarProps) {
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-
-  const handleScrollRight = () => {
-    scrollContainerRef.current?.scrollBy({ left: 160, behavior: 'smooth' });
-  };
+  const [filterOpen, setFilterOpen] = useState(Boolean(textFilter));
+  const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="space-y-2.5 border-b border-zinc-200/80 bg-white px-3.5 py-3 dark:border-white/[0.07] dark:bg-[#101115]">
-      {/* Category Chips — fade-masked horizontal strip */}
-      <div className="relative flex items-center gap-1.5">
-        <div
-          ref={scrollContainerRef}
-          className="no-scrollbar scroll-fade-right flex max-w-full flex-1 items-center gap-1.5 overflow-x-auto pr-5"
-          role="tablist"
-          aria-label="Business category filters"
-        >
-          {CATEGORIES.map((cat) => {
-            const isActive = selectedCategory === cat.id;
-            const rawCount =
-              cat.id === 'all' ? totalCount : (categoryCounts[cat.id] ?? 0);
-            const showCount =
-              totalCount > 0 &&
-              (fetchedCategoryScope === 'all' ||
-                fetchedCategoryScope === cat.id);
-
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onCategoryChange(cat.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-teal-500/30 ${
-                  isActive
-                    ? 'border-zinc-900 bg-zinc-900 text-white shadow-xs dark:border-white/90 dark:bg-white dark:text-zinc-950'
-                    : 'border-zinc-200/80 bg-zinc-50/80 text-zinc-600 hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/[0.07] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:border-white/[0.15] dark:hover:bg-white/[0.07] dark:hover:text-white'
-                }`}
-              >
-                <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full"
-                  style={{
-                    backgroundColor: isActive ? 'currentColor' : cat.markerColor,
-                    opacity: isActive ? 0.75 : 0.9,
-                  }}
-                  aria-hidden="true"
-                />
-                <span>{cat.shortLabel}</span>
-                {showCount && (
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] leading-none font-semibold tabular-nums ${
-                      isActive
-                        ? 'bg-white/20 text-white dark:bg-zinc-900/15 dark:text-zinc-950'
-                        : 'bg-zinc-200/80 text-zinc-700 dark:bg-white/[0.08] dark:text-zinc-300'
-                    }`}
-                  >
-                    {rawCount}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={handleScrollRight}
-          aria-label="More categories"
-          title="Scroll categories"
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-zinc-200/80 bg-white text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:bg-white/[0.09] dark:hover:text-white"
-        >
-          <ChevronRight className="h-3.5 w-3.5" />
-        </button>
-      </div>
-
-      {/* Filter within results + Sort */}
+    <div className="space-y-2 border-b border-slate-200/80 px-3.5 py-2.5 dark:border-teal-400/15">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="relative min-w-[140px] flex-1">
-          <Filter
-            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            value={textFilter}
-            onChange={(e) => onTextFilterChange(e.target.value)}
-            placeholder="Filter by name or street..."
-            aria-label="Filter loaded results by name or address"
-            className="h-8 w-full rounded-lg border border-zinc-200/80 bg-zinc-50/80 pl-8 pr-7 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:border-teal-500/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-teal-400/60 dark:focus:bg-[#15171d]"
-          />
-          {textFilter && (
-            <button
-              type="button"
-              onClick={() => onTextFilterChange('')}
-              aria-label="Clear result filter"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !filterOpen;
+              setFilterOpen(next);
+              if (next) {
+                setTimeout(() => inputRef.current?.focus(), 40);
+              }
+            }}
+            aria-expanded={filterOpen || Boolean(textFilter)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition ${
+              filterOpen || textFilter
+                ? 'border-teal-500/50 bg-teal-500/15 text-teal-800 dark:border-teal-400/50 dark:bg-teal-400/15 dark:text-teal-200'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-teal-400/20 dark:bg-[#0a1c23] dark:text-slate-200 dark:hover:bg-[#0e2630]'
+            }`}
+          >
+            <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Filter</span>
+            <ChevronDown className="h-3 w-3 opacity-75" />
+          </button>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="text-[11px] font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
-            {filteredCount} {filteredCount === 1 ? 'place' : 'places'}
-          </span>
-
-          <label className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200/80 bg-zinc-50/80 px-2.5 text-xs text-zinc-700 transition hover:border-zinc-300 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:border-white/[0.15]">
+          <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:border-teal-400/40 dark:border-teal-400/20 dark:bg-[#0a1c23] dark:text-slate-200">
             <ArrowUpDown
-              className="h-3.5 w-3.5 text-zinc-400"
+              className="h-3.5 w-3.5 text-slate-400 dark:text-teal-300/75"
               aria-hidden="true"
             />
             <select
@@ -145,19 +294,84 @@ export function FilterBar({
               aria-label="Sort businesses"
               className="cursor-pointer bg-transparent text-xs font-medium focus:outline-none"
             >
-              <option value="distance" className="bg-white dark:bg-[#14161c]">
-                Nearest first
+              <option value="distance" className="bg-white dark:bg-[#09181f]">
+                Nearest First
               </option>
-              <option value="name" className="bg-white dark:bg-[#14161c]">
+              <option value="name" className="bg-white dark:bg-[#09181f]">
                 Name (A–Z)
               </option>
-              <option value="category" className="bg-white dark:bg-[#14161c]">
+              <option value="category" className="bg-white dark:bg-[#09181f]">
                 Category
               </option>
             </select>
           </label>
         </div>
+
+        {/* Grid / List View Switcher + Count */}
+        <div className="flex items-center gap-2">
+          <span className="hidden text-[11px] font-medium tabular-nums text-slate-500 dark:text-teal-200/70 sm:inline">
+            {filteredCount} {filteredCount === 1 ? 'place' : 'places'}
+          </span>
+
+          <div
+            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-teal-400/20 dark:bg-[#08151b]"
+            role="group"
+            aria-label="Results view layout"
+          >
+            <button
+              type="button"
+              onClick={() => onViewModeChange('grid')}
+              aria-label="Grid view"
+              aria-pressed={viewMode === 'grid'}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition ${
+                viewMode === 'grid'
+                  ? 'bg-teal-500 text-slate-950 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onViewModeChange('list')}
+              aria-label="List view"
+              aria-pressed={viewMode === 'list'}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition ${
+                viewMode === 'list'
+                  ? 'bg-teal-500 text-slate-950 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
+              <ListIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
       </div>
+
+      {/* Expandable Keyword Filter Input */}
+      {(filterOpen || textFilter) && (
+        <div className="relative">
+          <input
+            ref={inputRef}
+            type="text"
+            value={textFilter}
+            onChange={(e) => onTextFilterChange(e.target.value)}
+            placeholder="Filter loaded places by name, street, or tag..."
+            aria-label="Filter loaded results by name or address"
+            className="h-8 w-full rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none dark:border-teal-400/25 dark:bg-[#0a1d24] dark:text-white dark:placeholder:text-slate-400"
+          />
+          {textFilter && (
+            <button
+              type="button"
+              onClick={() => onTextFilterChange('')}
+              aria-label="Clear result filter"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

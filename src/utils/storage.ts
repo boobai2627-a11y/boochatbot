@@ -118,3 +118,11 @@ export function saveLastLocation(point: LocationPoint): void {
     // Ignore storage errors
   }
 }
+
+export function clearLastLocation(): void {
+  try {
+    localStorage.removeItem(LAST_LOCATION_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}

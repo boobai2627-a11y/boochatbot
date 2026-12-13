@@ -15,11 +15,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BusinessCard } from './components/BusinessCard';
 import { BusinessDetailsModal } from './components/BusinessDetailsModal';
 import { ChatAssistant } from './components/ChatAssistant';
-import { FilterBar } from './components/FilterBar';
+import {
+  CategoryStrip,
+  FilterBar,
+  type ResultsViewMode,
+} from './components/FilterBar';
 import { Header } from './components/Header';
 import { MapView } from './components/MapView';
 import { SavedDrawer } from './components/SavedDrawer';
+import { SettingsModal } from './components/SettingsModal';
 import { ShareLocationModal } from './components/ShareLocationModal';
+import { Sidebar, type SidebarNavSection } from './components/Sidebar';
 import { getCategoryDef } from './config/categories';
 import { ENV_CONFIG } from './config/env';
 import {
@@ -82,6 +88,7 @@ import { parseChatMessage } from './utils/chatParser';
 import { calculateDistanceMeters, formatDistance } from './utils/distance';
 import {
   addRecentSearchEntry,
+  clearLastLocation,
   loadFavorites,
   loadLastLocation,
   loadRecentSearches,
@@ -168,6 +175,13 @@ export function App() {
     loadRecentSearches(),
   );
   const [isSavedOpen, setIsSavedOpen] = useState(false);
+  const [savedInitialTab, setSavedInitialTab] = useState<'favorites' | 'recent'>(
+    'favorites',
+  );
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [resultsViewMode, setResultsViewMode] =
+    useState<ResultsViewMode>('list');
   const [pendingInviteToken, setPendingInviteToken] = useState<string>(() =>
     extractInviteTokenFromLocation(),
   );
@@ -212,7 +226,7 @@ export function App() {
   const [pendingClarification, setPendingClarification] =
     useState<PendingClarification | null>(null);
 
-  const [mobileTab, setMobileTab] = useState<MobileViewTab>('chat');
+  const [mobileTab, setMobileTab] = useState<MobileViewTab>('results');
   const [tabletLeftTab, setTabletLeftTab] = useState<TabletLeftTab>('results');
 
   const searchAbortRef = useRef<AbortController | null>(null);
@@ -969,9 +983,6 @@ export function App() {
         const isDenied = /denied|blocked/i.test(msg);
         setLiveLocationStatus(isDenied ? 'denied' : 'unavailable');
         setLiveLocationNotice(msg);
-        if (!opts?.autoTriggered) {
-          setErrorBanner(msg);
-        }
       }
     },
     [executePlacesSearch, getBrowserLocation, startLiveLocationWatch],
@@ -1570,42 +1581,133 @@ export function App() {
     return sorted;
   }, [places, selectedCategory, textFilter, sortBy]);
 
+  const activeSidebarSection: SidebarNavSection = isSettingsOpen
+    ? 'settings'
+    : isSavedOpen
+      ? savedInitialTab === 'recent'
+        ? 'history'
+        : 'saved'
+      : tabletLeftTab === 'chat'
+        ? 'chat'
+        : 'find';
+
+  const handleSelectSidebarSection = (section: SidebarNavSection) => {
+    setIsMobileMenuOpen(false);
+    if (section === 'find') {
+      setTabletLeftTab('results');
+      setMobileTab('results');
+    } else if (section === 'chat') {
+      setTabletLeftTab('chat');
+      setMobileTab('chat');
+    } else if (section === 'saved') {
+      setSavedInitialTab('favorites');
+      setIsSavedOpen(true);
+    } else if (section === 'history') {
+      setSavedInitialTab('recent');
+      setIsSavedOpen(true);
+    } else if (section === 'settings') {
+      setIsSettingsOpen(true);
+    }
+  };
+
   return (
-    <div className="flex h-[100dvh] flex-col overflow-x-hidden overflow-y-hidden bg-[#f6f6f4] text-zinc-900 dark:bg-[#090a0d] dark:text-zinc-100">
-      <Header
-        activeLocation={activeLocation}
-        radiusMeters={radiusMeters}
-        isLocating={isLocating}
-        isSearchingPlaces={isSearchingPlaces}
-        favoritesCount={favorites.length}
-        recentCount={recentSearches.length}
-        isSharingActive={
-          shareState.isActive || remoteShare?.status === 'accepted_active'
-        }
-        theme={theme}
-        onSelectSuggestion={handleSelectSuggestion}
-        onSubmitLocationText={handleSubmitLocationText}
-        onEmptyLocationSubmit={() =>
-          setErrorBanner(
-            'Please enter a city, area, landmark, or postal code, or click "Use My Location".',
-          )
-        }
-        onRequestGeolocation={handleRequestGeolocation}
-        onRadiusChange={handleRadiusChange}
-        onOpenSaved={() => setIsSavedOpen(true)}
-        onOpenShare={() => setIsShareOpen(true)}
-        onToggleTheme={() =>
-          setTheme((prev) => {
-            const next = prev === 'dark' ? 'light' : 'dark';
-            if (authUser && isFirebaseConfigured()) {
-              saveUserPreferences(authUser.id, { theme: next }).catch(
-                () => undefined,
-              );
+    <div className="nearme-ambient-bg flex h-[100dvh] overflow-hidden text-slate-900 dark:text-slate-100">
+      {/* Desktop Left Navigation Rail */}
+      <div className="hidden lg:flex">
+        <Sidebar
+          activeSection={activeSidebarSection}
+          favoritesCount={favorites.length}
+          authUser={authUser}
+          onSelectSection={handleSelectSidebarSection}
+          onDiscoverNow={() => {
+            setTabletLeftTab('results');
+            setMobileTab('results');
+            if (!activeLocation) {
+              void handleRequestGeolocation();
+            } else {
+              void executePlacesSearch(
+                activeLocation,
+                selectedCategory,
+                radiusMeters,
+              ).catch(() => undefined);
             }
-            return next;
-          })
-        }
-      />
+          }}
+          onOpenAccount={() => setIsShareOpen(true)}
+        />
+      </div>
+
+      {/* Mobile Slide-Over Sidebar Drawer */}
+      {isMobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex bg-black/65 backdrop-blur-xs lg:hidden"
+          onClick={() => setIsMobileMenuOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
+          <div className="h-full" onClick={(e) => e.stopPropagation()}>
+            <Sidebar
+              activeSection={activeSidebarSection}
+              favoritesCount={favorites.length}
+              authUser={authUser}
+              onSelectSection={handleSelectSidebarSection}
+              onDiscoverNow={() => {
+                setIsMobileMenuOpen(false);
+                setTabletLeftTab('results');
+                setMobileTab('results');
+                if (!activeLocation) {
+                  void handleRequestGeolocation();
+                }
+              }}
+              onOpenAccount={() => {
+                setIsMobileMenuOpen(false);
+                setIsShareOpen(true);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Right Main SaaS Workspace */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <Header
+          activeLocation={activeLocation}
+          radiusMeters={radiusMeters}
+          isLocating={isLocating}
+          isSearchingPlaces={isSearchingPlaces}
+          favoritesCount={favorites.length}
+          recentCount={recentSearches.length}
+          isSharingActive={
+            shareState.isActive || remoteShare?.status === 'accepted_active'
+          }
+          theme={theme}
+          onSelectSuggestion={handleSelectSuggestion}
+          onSubmitLocationText={handleSubmitLocationText}
+          onEmptyLocationSubmit={() =>
+            setErrorBanner(
+              'Please enter a city, area, landmark, or postal code, or click "Use My Location".',
+            )
+          }
+          onRequestGeolocation={handleRequestGeolocation}
+          onRadiusChange={handleRadiusChange}
+          onOpenSaved={() => {
+            setSavedInitialTab('favorites');
+            setIsSavedOpen(true);
+          }}
+          onOpenShare={() => setIsShareOpen(true)}
+          onToggleTheme={() =>
+            setTheme((prev) => {
+              const next = prev === 'dark' ? 'light' : 'dark';
+              if (authUser && isFirebaseConfigured()) {
+                saveUserPreferences(authUser.id, { theme: next }).catch(
+                  () => undefined,
+                );
+              }
+              return next;
+            })
+          }
+          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+        />
 
       {/* Top Real-Time Location Prompt / Live Status Bar */}
       {(liveLocationStatus === 'prompt' ||
@@ -1825,31 +1927,30 @@ export function App() {
         </div>
       )}
 
-      {/* Mobile Tab Switcher (< md) */}
+      {/* Category Pills Row (above split workspace, matching SaaS layout) */}
+      <CategoryStrip
+        selectedCategory={selectedCategory}
+        fetchedCategoryScope={fetchedCategoryScope}
+        totalCount={places.length}
+        categoryCounts={categoryCounts}
+        onCategoryChange={handleCategoryChange}
+      />
+
+      {/* Mobile & Tablet Compact Switcher (< lg) */}
       <nav
         aria-label="Mobile view switcher"
-        className="grid shrink-0 grid-cols-3 gap-1 border-b border-zinc-200 bg-white p-1.5 dark:border-white/[0.08] dark:bg-[#101115] md:hidden"
+        className="grid shrink-0 grid-cols-3 gap-1 border-y border-slate-200/80 bg-white/80 p-1.5 backdrop-blur-md dark:border-teal-400/15 dark:bg-[#071318]/90 md:hidden"
       >
         <button
           type="button"
-          onClick={() => setMobileTab('chat')}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
-            mobileTab === 'chat'
-              ? 'bg-zinc-900 text-white shadow-2xs dark:bg-teal-500 dark:text-zinc-950'
-              : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/[0.06]'
-          }`}
-        >
-          <Compass className="h-3.5 w-3.5" />
-          <span>Ask NearMe</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMobileTab('results')}
+          onClick={() => {
+            setTabletLeftTab('results');
+            setMobileTab('results');
+          }}
           className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
             mobileTab === 'results'
-              ? 'bg-zinc-900 text-white shadow-2xs dark:bg-teal-500 dark:text-zinc-950'
-              : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/[0.06]'
+              ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950 shadow-2xs'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
           }`}
         >
           <List className="h-3.5 w-3.5" />
@@ -1858,11 +1959,27 @@ export function App() {
 
         <button
           type="button"
+          onClick={() => {
+            setTabletLeftTab('chat');
+            setMobileTab('chat');
+          }}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+            mobileTab === 'chat'
+              ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950 shadow-2xs'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
+          }`}
+        >
+          <Compass className="h-3.5 w-3.5" />
+          <span>Ask AI</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setMobileTab('map')}
           className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
             mobileTab === 'map'
-              ? 'bg-zinc-900 text-white shadow-2xs dark:bg-teal-500 dark:text-zinc-950'
-              : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/[0.06]'
+              ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950 shadow-2xs'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
           }`}
         >
           <MapIcon className="h-3.5 w-3.5" />
@@ -1870,316 +1987,308 @@ export function App() {
         </button>
       </nav>
 
-      {/* Main Responsive Workspace */}
-      <main className="mx-auto flex min-h-0 w-full max-w-[1640px] flex-1 overflow-hidden">
-        {/* Column 1: Ask NearMe Chat (xl always visible; md/lg toggled via tabletLeftTab; mobile via mobileTab==='chat') */}
-        <aside
-          className={`${
-            mobileTab === 'chat' ? 'flex' : 'hidden'
-          } min-w-0 w-full flex-col border-r border-zinc-200/80 dark:border-white/[0.07] md:w-[390px] md:shrink-0 ${
-            tabletLeftTab === 'chat' ? 'md:flex' : 'md:hidden'
-          } xl:flex xl:w-[350px]`}
-        >
-          {/* Tablet Switch Header (hidden on mobile & xl) */}
-          <div className="hidden grid-cols-2 gap-1 border-b border-zinc-200/80 bg-zinc-50 p-1.5 dark:border-white/[0.07] dark:bg-[#0b0c10] md:grid xl:hidden">
-            <button
-              type="button"
-              onClick={() => setTabletLeftTab('chat')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-zinc-900 py-1.5 text-xs font-semibold text-white dark:bg-teal-500 dark:text-zinc-950"
-            >
-              <Compass className="h-3.5 w-3.5" />
-              Ask NearMe
-            </button>
-            <button
-              type="button"
-              onClick={() => setTabletLeftTab('results')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
-            >
-              <List className="h-3.5 w-3.5" />
-              Results ({visiblePlaces.length})
-            </button>
-          </div>
-
-          <div className="min-h-0 flex-1">
-            <ChatAssistant
-              messages={messages}
-              isProcessing={isChatProcessing || isLocating}
-              isCloudSynced={Boolean(authUser && isFirebaseConfigured())}
-              onSendMessage={handleChatSend}
-              onClearChat={() => {
-                const cloudIds = messages
-                  .filter((m) => m.id !== 'welcome-msg')
-                  .map((m) => m.id);
-                if (authUser && isFirebaseConfigured() && cloudIds.length > 0) {
-                  clearChatMessagesInFirestore(authUser.id, cloudIds).catch(
-                    () => undefined,
-                  );
-                }
-                setMessages([INITIAL_ASSISTANT_MESSAGE]);
-              }}
-              onSelectPlacePreview={(place) => {
-                handleSelectPlace(place);
-                setMobileTab('map');
-              }}
-            />
-          </div>
-        </aside>
-
-        {/* Column 2: Results List */}
+      {/* Main Split Workspace: Floating Glass Results/AI Panel + Full-Bleed Interactive Map */}
+      <main className="relative flex min-h-0 flex-1 overflow-hidden md:gap-3 md:px-4 md:pb-4">
+        {/* Floating Left Glass Panel (switches cleanly between Find Near Me Results and Ask NearMe AI) */}
         <section
-          aria-label="Nearby business results"
+          aria-label={
+            tabletLeftTab === 'chat'
+              ? 'NearMe AI Assistant'
+              : 'Nearby business results'
+          }
           className={`${
-            mobileTab === 'results' ? 'flex' : 'hidden'
-          } min-w-0 w-full flex-col border-r border-zinc-200/80 bg-[#f6f6f4] dark:border-white/[0.07] dark:bg-[#090a0d] md:w-[390px] md:shrink-0 ${
-            tabletLeftTab === 'results' ? 'md:flex' : 'md:hidden'
-          } xl:flex xl:w-[415px]`}
+            mobileTab === 'map' ? 'hidden md:flex' : 'flex'
+          } min-w-0 w-full flex-col overflow-hidden bg-white/85 backdrop-blur-xl dark:bg-[#07161c]/88 md:w-[410px] md:shrink-0 md:rounded-2xl md:border md:border-slate-200/90 md:shadow-2xl dark:md:border-teal-400/20 xl:w-[450px]`}
         >
-          {/* Tablet Switch Header (hidden on mobile & xl) */}
-          <div className="hidden grid-cols-2 gap-1 border-b border-zinc-200/80 bg-zinc-50 p-1.5 dark:border-white/[0.07] dark:bg-[#0b0c10] md:grid xl:hidden">
-            <button
-              type="button"
-              onClick={() => setTabletLeftTab('chat')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
-            >
-              <Compass className="h-3.5 w-3.5" />
-              Ask NearMe
-            </button>
+          {/* Tablet Switch Header (md..lg where desktop Sidebar rail is hidden) */}
+          <div className="hidden grid-cols-2 gap-1 border-b border-slate-200/80 bg-slate-50/80 p-1.5 dark:border-teal-400/15 dark:bg-[#050f14]/80 md:grid lg:hidden">
             <button
               type="button"
               onClick={() => setTabletLeftTab('results')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-zinc-900 py-1.5 text-xs font-semibold text-white dark:bg-teal-500 dark:text-zinc-950"
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
+                tabletLeftTab === 'results'
+                  ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950'
+                  : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/[0.06]'
+              }`}
             >
               <List className="h-3.5 w-3.5" />
-              Results ({visiblePlaces.length})
+              Places ({visiblePlaces.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTabletLeftTab('chat')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition ${
+                tabletLeftTab === 'chat'
+                  ? 'bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] text-slate-950'
+                  : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-white/[0.06]'
+              }`}
+            >
+              <Compass className="h-3.5 w-3.5" />
+              Ask NearMe AI
             </button>
           </div>
 
-          <FilterBar
-            selectedCategory={selectedCategory}
-            fetchedCategoryScope={fetchedCategoryScope}
-            sortBy={sortBy}
-            textFilter={textFilter}
-            totalCount={places.length}
-            filteredCount={visiblePlaces.length}
-            categoryCounts={categoryCounts}
-            onCategoryChange={handleCategoryChange}
-            onSortChange={setSortBy}
-            onTextFilterChange={setTextFilter}
-          />
+          {(tabletLeftTab === 'chat' || mobileTab === 'chat') &&
+          !(tabletLeftTab === 'results' && mobileTab !== 'chat') ? (
+            <div className="min-h-0 flex-1">
+              <ChatAssistant
+                messages={messages}
+                isProcessing={isChatProcessing || isLocating}
+                isCloudSynced={Boolean(authUser && isFirebaseConfigured())}
+                onSendMessage={handleChatSend}
+                onClearChat={() => {
+                  const cloudIds = messages
+                    .filter((m) => m.id !== 'welcome-msg')
+                    .map((m) => m.id);
+                  if (authUser && isFirebaseConfigured() && cloudIds.length > 0) {
+                    clearChatMessagesInFirestore(authUser.id, cloudIds).catch(
+                      () => undefined,
+                    );
+                  }
+                  setMessages([INITIAL_ASSISTANT_MESSAGE]);
+                }}
+                onSelectPlacePreview={(place) => {
+                  handleSelectPlace(place);
+                  setTabletLeftTab('results');
+                  setMobileTab('map');
+                }}
+              />
+            </div>
+          ) : (
+            <>
+              <FilterBar
+                sortBy={sortBy}
+                textFilter={textFilter}
+                filteredCount={visiblePlaces.length}
+                viewMode={resultsViewMode}
+                onSortChange={setSortBy}
+                onTextFilterChange={setTextFilter}
+                onViewModeChange={setResultsViewMode}
+              />
 
-          <div className="flex-1 overflow-y-auto p-3.5">
-            {locationAlternatives.length > 0 && (
-              <div className="mb-3 rounded-2xl border border-teal-200/80 bg-teal-50/70 p-3 text-xs dark:border-teal-900/70 dark:bg-teal-950/30">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-teal-900 dark:text-teal-200">
-                    Multiple locations matched — select one:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setLocationAlternatives([])}
-                    className="text-[11px] text-teal-700 hover:underline dark:text-teal-300"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-                <div className="mt-2 flex flex-col gap-1.5">
-                  {locationAlternatives.map((alt) => (
-                    <button
-                      key={alt.placeId}
-                      type="button"
-                      onClick={() => handleSelectSuggestion(alt)}
-                      className="rounded-xl border border-teal-200 bg-white px-2.5 py-1.5 text-left text-xs font-medium text-zinc-900 transition hover:bg-teal-50 dark:border-teal-800/80 dark:bg-[#141418] dark:text-zinc-100 dark:hover:bg-teal-950/50"
-                    >
-                      <div className="font-semibold">{alt.label}</div>
-                      <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {alt.displayName}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {isSearchingPlaces ? (
-              <div className="space-y-3" aria-label="Loading nearby places">
-                <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Finding nearby listings...</span>
-                </div>
-                {[1, 2, 3, 4].map((skeleton) => (
-                  <div
-                    key={skeleton}
-                    className="h-32 animate-pulse rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-[#141418]"
-                  >
-                    <div className="h-3.5 w-24 rounded bg-zinc-200 dark:bg-zinc-800" />
-                    <div className="mt-2 h-4 w-2/3 rounded bg-zinc-200 dark:bg-zinc-800" />
-                    <div className="mt-3 h-3 w-full rounded bg-zinc-100 dark:bg-zinc-800/70" />
-                    <div className="mt-4 h-7 w-full rounded-xl bg-zinc-100 dark:bg-zinc-800/70" />
-                  </div>
-                ))}
-              </div>
-            ) : !activeLocation ? (
-              <div className="space-y-4 py-2">
-                <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-2xs dark:border-white/[0.08] dark:bg-[#14161c]">
-                  <h3 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-                    Start exploring an area
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                    Search any city, neighborhood, landmark, or 6-digit PIN above,
-                    or jump straight into an area below.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleRequestGeolocation}
-                    disabled={isLocating}
-                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-700 focus:outline-none focus:ring-2 focus:ring-teal-500/40 disabled:opacity-60 dark:bg-teal-500 dark:text-zinc-950 dark:hover:bg-teal-400"
-                  >
-                    {isLocating ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Navigation className="h-3.5 w-3.5" />
-                    )}
-                    <span>Use my current location</span>
-                  </button>
-                </div>
-
-                <div>
-                  <p className="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    Popular areas
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { name: 'Othakuthirai', region: 'Gobichettipalayam' },
-                      { name: 'Gobichettipalayam', region: 'Erode' },
-                      { name: 'Gandhipuram', region: 'Coimbatore' },
-                      { name: 'T. Nagar', region: 'Chennai' },
-                    ].map((area) => (
+              <div className="flex-1 overflow-y-auto p-3">
+                {locationAlternatives.length > 0 && (
+                  <div className="mb-3 rounded-2xl border border-teal-200/80 bg-teal-50/70 p-3 text-xs dark:border-teal-400/25 dark:bg-teal-400/10">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-teal-900 dark:text-teal-200">
+                        Multiple locations matched — select one:
+                      </span>
                       <button
-                        key={area.name}
                         type="button"
-                        onClick={() =>
-                          handleSubmitLocationText(`${area.name}, ${area.region}`)
-                        }
-                        className="group flex items-start gap-2 rounded-xl border border-zinc-200/90 bg-white p-2.5 text-left shadow-2xs transition hover:-translate-y-px hover:border-teal-500/50 hover:bg-teal-50/20 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 dark:border-white/[0.08] dark:bg-[#14161c] dark:hover:border-teal-400/50 dark:hover:bg-[#181a22]"
+                        onClick={() => setLocationAlternatives([])}
+                        className="text-[11px] text-teal-700 hover:underline dark:text-teal-300"
                       >
-                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
-                        <div className="min-w-0">
-                          <div className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                            {area.name}
-                          </div>
-                          <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                            {area.region}
-                          </div>
-                        </div>
+                        Dismiss
                       </button>
-                    ))}
-                  </div>
-                </div>
-
-                {recentSearches.length > 0 && (
-                  <div>
-                    <p className="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      Recent searches
-                    </p>
-                    <div className="space-y-1.5">
-                      {recentSearches.slice(0, 3).map((item) => (
+                    </div>
+                    <div className="mt-2 flex flex-col gap-1.5">
+                      {locationAlternatives.map((alt) => (
                         <button
-                          key={item.id}
+                          key={alt.placeId}
                           type="button"
-                          onClick={() => handleRunRecentSearch(item)}
-                          className="flex w-full items-center justify-between gap-2 rounded-xl border border-zinc-200/80 bg-white px-3 py-2 text-left text-xs shadow-2xs transition hover:border-zinc-300 dark:border-white/[0.08] dark:bg-[#14161c] dark:hover:border-white/[0.16]"
+                          onClick={() => handleSelectSuggestion(alt)}
+                          className="rounded-xl border border-teal-200 bg-white px-2.5 py-1.5 text-left text-xs font-medium text-slate-900 transition hover:bg-teal-50 dark:border-teal-400/20 dark:bg-[#091920] dark:text-slate-100 dark:hover:bg-[#0e2630]"
                         >
-                          <div className="min-w-0">
-                            <div className="truncate font-medium text-zinc-900 dark:text-zinc-100">
-                              {item.location.label}
-                            </div>
-                            <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                              {getCategoryDef(item.categoryId).label}
-                            </div>
+                          <div className="font-semibold">{alt.label}</div>
+                          <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                            {alt.displayName}
                           </div>
-                          <span className="shrink-0 text-[11px] font-medium text-teal-700 dark:text-teal-400">
-                            Open
-                          </span>
                         </button>
                       ))}
                     </div>
                   </div>
                 )}
-              </div>
-            ) : visiblePlaces.length === 0 && errorBanner ? (
-              <div className="flex h-full flex-col items-center justify-center px-4 py-12 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
-                  <AlertTriangle className="h-6 w-6" />
-                </div>
-                <h3 className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
-                  Could not load nearby places
-                </h3>
-                <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                  {errorBanner}
-                </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    executePlacesSearch(
-                      activeLocation,
-                      selectedCategory,
-                      radiusMeters,
-                    ).catch(() => undefined)
-                  }
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-zinc-700 dark:bg-teal-600 dark:hover:bg-teal-500"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Retry Search
-                </button>
-              </div>
-            ) : visiblePlaces.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center px-4 py-12 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-500 dark:bg-[#141418] dark:text-zinc-400">
-                  <MapPinOff className="h-6 w-6" />
-                </div>
-                <h3 className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
-                  No matching places found
-                </h3>
-                <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                  Try widening your search radius, clearing the keyword filter, or
-                  selecting &ldquo;All Places&rdquo;.
-                </p>
-                {selectedCategory !== 'all' && (
-                  <button
-                    type="button"
-                    onClick={() => handleCategoryChange('all')}
-                    className="mt-4 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-zinc-700 dark:bg-teal-600 dark:hover:bg-teal-500"
+
+                {isSearchingPlaces ? (
+                  <div className="space-y-3" aria-label="Loading nearby places">
+                    <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-[#5eead4]">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Finding nearby listings...</span>
+                    </div>
+                    {[1, 2, 3, 4].map((skeleton) => (
+                      <div
+                        key={skeleton}
+                        className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-teal-400/15 dark:bg-[#091a21]"
+                      >
+                        <div className="h-3.5 w-24 rounded bg-slate-200 dark:bg-white/10" />
+                        <div className="mt-2 h-4 w-2/3 rounded bg-slate-200 dark:bg-white/10" />
+                        <div className="mt-3 h-3 w-full rounded bg-slate-100 dark:bg-white/[0.06]" />
+                      </div>
+                    ))}
+                  </div>
+                ) : !activeLocation ? (
+                  <div className="space-y-4 py-1">
+                    <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-teal-400/20 dark:bg-[#091a21]/90">
+                      <h3 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+                        Start exploring an area
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-300/80">
+                        Search any town, neighborhood, landmark, or 6-digit PIN
+                        above, or jump straight into an area below.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleRequestGeolocation}
+                        disabled={isLocating}
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] px-3.5 py-2 text-xs font-bold text-slate-950 shadow-[0_0_16px_rgba(45,212,191,0.3)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-teal-400 disabled:opacity-60"
+                      >
+                        {isLocating ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Navigation className="h-3.5 w-3.5" />
+                        )}
+                        <span>Use my current location</span>
+                      </button>
+                    </div>
+
+                    <div>
+                      <p className="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-teal-200/65">
+                        Popular areas
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { name: 'Othakuthirai', region: 'Gobichettipalayam' },
+                          { name: 'Gobichettipalayam', region: 'Erode' },
+                          { name: 'Gandhipuram', region: 'Coimbatore' },
+                          { name: 'T. Nagar', region: 'Chennai' },
+                        ].map((area) => (
+                          <button
+                            key={area.name}
+                            type="button"
+                            onClick={() =>
+                              handleSubmitLocationText(
+                                `${area.name}, ${area.region}`,
+                              )
+                            }
+                            className="group flex items-start gap-2 rounded-xl border border-slate-200/90 bg-white p-2.5 text-left shadow-2xs transition hover:-translate-y-px hover:border-teal-400/50 hover:bg-teal-50/20 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-400/30 dark:border-teal-400/15 dark:bg-[#091a21]/85 dark:hover:border-teal-400/45 dark:hover:bg-[#0d222b]"
+                          >
+                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-[#2dd4bf]" />
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                                {area.name}
+                              </div>
+                              <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                {area.region}
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {recentSearches.length > 0 && (
+                      <div>
+                        <p className="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-teal-200/65">
+                          Recent searches
+                        </p>
+                        <div className="space-y-1.5">
+                          {recentSearches.slice(0, 3).map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => handleRunRecentSearch(item)}
+                              className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-xs shadow-2xs transition hover:border-teal-400/40 dark:border-teal-400/15 dark:bg-[#091a21]/85 dark:hover:border-teal-400/40"
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate font-medium text-slate-900 dark:text-white">
+                                  {item.location.label}
+                                </div>
+                                <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                  {getCategoryDef(item.categoryId).label}
+                                </div>
+                              </div>
+                              <span className="shrink-0 text-[11px] font-semibold text-teal-700 dark:text-[#5eead4]">
+                                Open
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : visiblePlaces.length === 0 && errorBanner ? (
+                  <div className="flex h-full flex-col items-center justify-center px-4 py-12 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+                      <AlertTriangle className="h-6 w-6" />
+                    </div>
+                    <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
+                      Could not load nearby places
+                    </h3>
+                    <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      {errorBanner}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        executePlacesSearch(
+                          activeLocation,
+                          selectedCategory,
+                          radiusMeters,
+                        ).catch(() => undefined)
+                      }
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] px-4 py-2 text-xs font-bold text-slate-950"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Retry Search
+                    </button>
+                  </div>
+                ) : visiblePlaces.length === 0 ? (
+                  <div className="flex h-full flex-col items-center justify-center px-4 py-12 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-[#0a1d24] dark:text-slate-400">
+                      <MapPinOff className="h-6 w-6" />
+                    </div>
+                    <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
+                      No matching places found
+                    </h3>
+                    <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      Try widening your search radius, clearing the keyword filter,
+                      or selecting &ldquo;All&rdquo;.
+                    </p>
+                    {selectedCategory !== 'all' && (
+                      <button
+                        type="button"
+                        onClick={() => handleCategoryChange('all')}
+                        className="mt-4 rounded-full bg-gradient-to-r from-[#2dd4bf] to-[#06b6d4] px-4 py-2 text-xs font-bold text-slate-950"
+                      >
+                        Show All Categories
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div
+                    className={
+                      resultsViewMode === 'grid'
+                        ? 'grid grid-cols-1 gap-2.5 sm:grid-cols-2'
+                        : 'space-y-2.5'
+                    }
                   >
-                    Show All Categories
-                  </button>
+                    {visiblePlaces.map((place) => (
+                      <BusinessCard
+                        key={place.id}
+                        place={place}
+                        viewMode={resultsViewMode}
+                        isSelected={selectedPlace?.id === place.id}
+                        isFavorite={favoriteIds.has(place.id)}
+                        onSelect={(p) => {
+                          handleSelectPlace(p);
+                        }}
+                        onOpenDetails={setDetailsPlace}
+                        onToggleFavorite={handleToggleFavorite}
+                      />
+                    ))}
+                  </div>
                 )}
               </div>
-            ) : (
-              <div className="space-y-2.5">
-                {visiblePlaces.map((place) => (
-                  <BusinessCard
-                    key={place.id}
-                    place={place}
-                    isSelected={selectedPlace?.id === place.id}
-                    isFavorite={favoriteIds.has(place.id)}
-                    onSelect={(p) => {
-                      handleSelectPlace(p);
-                    }}
-                    onOpenDetails={setDetailsPlace}
-                    onToggleFavorite={handleToggleFavorite}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
+            </>
+          )}
         </section>
 
-        {/* Column 3: Interactive Google Map */}
+        {/* Right Interactive Google Map */}
         <section
           aria-label="Interactive map"
           className={`${
             mobileTab === 'map' ? 'flex' : 'hidden'
-          } min-w-0 flex-1 md:flex`}
+          } min-w-0 flex-1 overflow-hidden md:flex md:rounded-2xl md:border md:border-slate-200/90 md:shadow-2xl dark:md:border-teal-400/20`}
         >
           <MapView
             centerLocation={activeLocation}
@@ -2205,8 +2314,38 @@ export function App() {
           />
         </section>
       </main>
+      </div>
 
       {/* Modals & Drawers */}
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        theme={theme}
+        radiusMeters={radiusMeters}
+        activeLocationLabel={activeLocation?.label ?? null}
+        authUser={authUser}
+        onClose={() => setIsSettingsOpen(false)}
+        onToggleTheme={() =>
+          setTheme((prev) => {
+            const next = prev === 'dark' ? 'light' : 'dark';
+            if (authUser && isFirebaseConfigured()) {
+              saveUserPreferences(authUser.id, { theme: next }).catch(
+                () => undefined,
+              );
+            }
+            return next;
+          })
+        }
+        onRadiusChange={handleRadiusChange}
+        onOpenAccountModal={() => setIsShareOpen(true)}
+        onResetSavedArea={() => {
+          stopLiveLocationWatch();
+          clearLastLocation();
+          setActiveLocation(null);
+          setPlaces([]);
+          setSelectedPlace(null);
+        }}
+      />
+
       <BusinessDetailsModal
         place={detailsPlace}
         nearbyPlaces={visiblePlaces}
@@ -2222,6 +2361,7 @@ export function App() {
 
       <SavedDrawer
         isOpen={isSavedOpen}
+        initialTab={savedInitialTab}
         favorites={favorites}
         recentSearches={recentSearches}
         onClose={() => setIsSavedOpen(false)}
