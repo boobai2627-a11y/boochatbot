@@ -19,9 +19,10 @@ import { getCategoryDef } from '../config/categories';
 import {
   buildPlacePhotoUrl,
   fetchDrivingTravelTime,
+  fetchPlacePhotosById,
   type DrivingTravelInfo,
 } from '../services/googlePlaces';
-import type { LocationPoint, PlaceResult } from '../types/business';
+import type { LocationPoint, PlacePhoto, PlaceResult } from '../types/business';
 import { formatDistance } from '../utils/distance';
 
 interface BusinessDetailsModalProps {
@@ -50,6 +51,10 @@ export function BusinessDetailsModal({
   const [travelResult, setTravelResult] = useState<{
     placeId: string;
     info: DrivingTravelInfo | null;
+  } | null>(null);
+  const [fetchedPhotos, setFetchedPhotos] = useState<{
+    placeId: string;
+    photos: PlacePhoto[];
   } | null>(null);
 
   if ((place?.id ?? null) !== prevPlaceId) {
@@ -87,6 +92,18 @@ export function BusinessDetailsModal({
     };
   }, [place, centerLocation]);
 
+  useEffect(() => {
+    if (!place || (place.photos && place.photos.length > 0)) return;
+    const controller = new AbortController();
+    const targetId = place.id;
+    fetchPlacePhotosById(targetId, controller.signal).then((extraPhotos) => {
+      if (!controller.signal.aborted) {
+        setFetchedPhotos({ placeId: targetId, photos: extraPhotos });
+      }
+    });
+    return () => controller.abort();
+  }, [place]);
+
   const isLoadingTravel = Boolean(
     place && centerLocation && travelResult?.placeId !== place.id,
   );
@@ -101,7 +118,12 @@ export function BusinessDetailsModal({
   if (!place) return null;
 
   const category = getCategoryDef(place.categoryId);
-  const photos = place.photos ?? [];
+  const photos =
+    place.photos && place.photos.length > 0
+      ? place.photos
+      : fetchedPhotos?.placeId === place.id
+        ? fetchedPhotos.photos
+        : [];
   const hasPhotos = photos.length > 0;
   const safePhotoIndex = hasPhotos
     ? Math.min(activePhotoIndex, photos.length - 1)
@@ -245,7 +267,7 @@ export function BusinessDetailsModal({
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50/70 px-3.5 py-2.5 text-xs dark:border-[#32CD32]/20 dark:bg-[#141518]">
               <span className="text-zinc-600 dark:text-zinc-300">
-                Real Google Places photos are not returned by the current API key or this listing has no uploaded photos.
+                No uploaded OpenStreetMap photo for this listing.
               </span>
               <a
                 href={place.sourceUrl}
@@ -253,7 +275,7 @@ export function BusinessDetailsModal({
                 rel="noopener noreferrer"
                 className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#32CD32] px-3 py-1 text-[11px] font-bold text-[#0B0B0C] transition hover:brightness-110"
               >
-                <span>View Photos on Google Maps</span>
+                <span>View on OpenStreetMap</span>
                 <ExternalLink className="h-3 w-3" />
               </a>
             </div>
@@ -414,12 +436,12 @@ export function BusinessDetailsModal({
           {/* Transparent Data Limitations Box */}
           <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
             <div className="flex items-center gap-1.5 font-semibold text-zinc-800 dark:text-zinc-200">
-              <Info className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+              <Info className="h-3.5 w-3.5 text-emerald-600 dark:text-[#32CD32]" />
               <span>Data Transparency</span>
             </div>
             <p className="mt-1 leading-relaxed">
-              Menu, prices, and live offers: <strong>Not available</strong>. Only
-              verified fields returned by Google Places API (New) are shown.
+              Menu, prices, ratings, and live offers: <strong>Not available</strong> unless
+              provided by OpenStreetMap tags. Only verified OpenStreetMap fields are shown.
               Location:{' '}
               <code className="text-[11px]">
                 {place.lat.toFixed(5)}, {place.lon.toFixed(5)}
