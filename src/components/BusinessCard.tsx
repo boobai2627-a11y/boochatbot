@@ -346,7 +346,7 @@ export function BusinessCard({
                 className="inline-flex max-w-[145px] items-center gap-1 truncate text-slate-500 dark:text-slate-300/85"
                 title={
                   place.openingStatus.rawHours ??
-                  'Opening hours not provided by OpenStreetMap'
+                  'Opening hours not provided by Google Places'
                 }
               >
                 <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />

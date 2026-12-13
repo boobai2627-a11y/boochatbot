@@ -71,8 +71,8 @@ export function ChatAssistant({
                 className="inline-flex items-center gap-1 rounded-full bg-[#32CD32] px-1.5 py-0.5 text-[10px] font-bold text-[#0B0B0C]"
                 title={
                   isGeminiEnabled()
-                    ? 'Smart search powered by Gemini + OpenStreetMap'
-                    : 'Rule-based query parser + OpenStreetMap'
+                    ? 'Smart search powered by Gemini + Google Places'
+                    : 'Rule-based query parser + Google Places'
                 }
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-[#0B0B0C]" />
@@ -80,7 +80,7 @@ export function ChatAssistant({
               </span>
             </div>
             <p className="truncate text-[11px] text-slate-500 dark:text-zinc-400">
-              Natural search across OpenStreetMap
+              Natural search across Google Places
             </p>
           </div>
         </div>

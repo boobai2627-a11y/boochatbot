@@ -1,4 +1,5 @@
 import { getCategoryDef } from '../config/categories';
+import { ENV_CONFIG } from '../config/env';
 import type {
   BusinessCategoryId,
   OpeningStatus,
@@ -11,22 +12,55 @@ import {
 } from '../utils/distance';
 import { ServiceRequestError } from './googleGeocoding';
 
-interface OverpassElement {
-  type: 'node' | 'way' | 'relation';
-  id: number;
-  lat?: number;
-  lon?: number;
-  center?: {
-    lat: number;
-    lon: number;
-  };
-  tags?: Record<string, string>;
+interface GooglePlacePhotoRaw {
+  name: string;
+  widthPx?: number;
+  heightPx?: number;
+  authorAttributions?: Array<{
+    displayName?: string;
+    uri?: string;
+  }>;
 }
 
-interface OverpassResponse {
-  elements?: OverpassElement[];
-  remark?: string;
-  error?: string;
+interface GooglePlaceNew {
+  id: string;
+  displayName?: {
+    text?: string;
+    languageCode?: string;
+  };
+  formattedAddress?: string;
+  location?: {
+    latitude: number;
+    longitude: number;
+  };
+  types?: string[];
+  primaryType?: string;
+  primaryTypeDisplayName?: {
+    text?: string;
+  };
+  rating?: number;
+  userRatingCount?: number;
+  currentOpeningHours?: {
+    openNow?: boolean;
+    weekdayDescriptions?: string[];
+  };
+  regularOpeningHours?: {
+    openNow?: boolean;
+    weekdayDescriptions?: string[];
+  };
+  nationalPhoneNumber?: string;
+  websiteUri?: string;
+  googleMapsUri?: string;
+  photos?: GooglePlacePhotoRaw[];
+}
+
+interface GooglePlacesNearbyResponse {
+  places?: GooglePlaceNew[];
+  error?: {
+    code?: number;
+    message?: string;
+    status?: string;
+  };
 }
 
 export interface DrivingTravelInfo {
@@ -34,231 +68,143 @@ export interface DrivingTravelInfo {
   roadDistanceText: string | null;
 }
 
-const OVERPASS_ENDPOINTS = [
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-];
+const PLACES_FIELD_MASK = [
+  'places.id',
+  'places.displayName',
+  'places.formattedAddress',
+  'places.location',
+  'places.types',
+  'places.primaryType',
+  'places.primaryTypeDisplayName',
+  'places.rating',
+  'places.userRatingCount',
+  'places.currentOpeningHours',
+  'places.nationalPhoneNumber',
+  'places.websiteUri',
+  'places.googleMapsUri',
+  'places.photos',
+].join(',');
 
 const resultsCache = new Map<string, { timestamp: number; places: PlaceResult[] }>();
 const travelCache = new Map<string, DrivingTravelInfo | null>();
+let distanceMatrixUnavailable = false;
 const CACHE_TTL_MS = 120_000;
 
 export function buildPlacePhotoUrl(
   photoName: string,
   maxWidthPx = 800,
 ): string | null {
-  if (!photoName) return null;
-  if (photoName.startsWith('http://') || photoName.startsWith('https://')) {
-    return photoName;
-  }
-  if (photoName.startsWith('File:')) {
-    return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(
-      photoName.replace(/^File:/, ''),
-    )}?width=${maxWidthPx}`;
-  }
-  return null;
+  if (!photoName || !ENV_CONFIG.googleMapsApiKey) return null;
+  return `https://places.googleapis.com/v1/${photoName}/media?maxWidthPx=${maxWidthPx}&key=${encodeURIComponent(
+    ENV_CONFIG.googleMapsApiKey,
+  )}`;
 }
+
+const placePhotosCache = new Map<string, PlacePhoto[]>();
 
 export async function fetchPlacePhotosById(
-  _placeId: string,
-  _signal?: AbortSignal,
+  placeId: string,
+  signal?: AbortSignal,
 ): Promise<PlacePhoto[]> {
-  // OpenStreetMap tags are already extracted in fetchNearbyPlaces (no hidden paid call).
-  return [];
-}
+  if (!placeId || !ENV_CONFIG.googleMapsApiKey) return [];
+  const cached = placePhotosCache.get(placeId);
+  if (cached) return cached;
 
-function escapeOverpassRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\"]/g, '\\$&');
-}
-
-function buildOverpassQuery(
-  lat: number,
-  lon: number,
-  radiusMeters: number,
-  categoryId: BusinessCategoryId,
-  keyword: string,
-): string {
-  const r = Math.min(25000, Math.max(100, Math.round(radiusMeters)));
-  const around = `(around:${r},${lat},${lon})`;
-  const trimmedKeyword = keyword.trim();
-
-  if (trimmedKeyword) {
-    const safeRegex = escapeOverpassRegex(trimmedKeyword);
-    return `[out:json][timeout:12];(nwr["name"~"${safeRegex}",i]${around};nwr["shop"~"${safeRegex}",i]${around};nwr["amenity"~"${safeRegex}",i]${around};);out center tags 40;`;
+  try {
+    const response = await fetch(
+      `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
+      {
+        headers: {
+          'X-Goog-Api-Key': ENV_CONFIG.googleMapsApiKey,
+          'X-Goog-FieldMask': 'id,photos',
+        },
+        signal,
+      },
+    );
+    if (!response.ok) return [];
+    const data = (await response.json()) as { photos?: GooglePlacePhotoRaw[] };
+    const photos: PlacePhoto[] = (data.photos ?? [])
+      .filter((ph) => Boolean(ph.name))
+      .slice(0, 6)
+      .map((ph) => ({
+        name: ph.name,
+        widthPx: ph.widthPx,
+        heightPx: ph.heightPx,
+        attribution: ph.authorAttributions?.[0]?.displayName ?? null,
+      }));
+    placePhotosCache.set(placeId, photos);
+    return photos;
+  } catch {
+    return [];
   }
-
-  let statements: string[] = [];
-  switch (categoryId) {
-    case 'restaurant':
-      statements = [
-        `nwr["amenity"~"^(restaurant|fast_food|food_court|dhaba)$"]${around};`,
-      ];
-      break;
-    case 'cafe':
-      statements = [
-        `nwr["amenity"~"^(cafe|ice_cream|juice_bar)$"]${around};`,
-        `nwr["shop"~"^(bakery|coffee|pastry|tea|confectionery)$"]${around};`,
-      ];
-      break;
-    case 'grocery':
-      statements = [
-        `nwr["shop"~"^(supermarket|convenience|greengrocer|grocery|general|department_store)$"]${around};`,
-      ];
-      break;
-    case 'mobile':
-      statements = [
-        `nwr["shop"~"^(mobile_phone|electronics|computer|radiotechnics|telecommunication)$"]${around};`,
-      ];
-      break;
-    case 'pharmacy':
-      statements = [
-        `nwr["amenity"~"^(pharmacy|chemist)$"]${around};`,
-        `nwr["shop"~"^(chemist|medical_supply)$"]${around};`,
-      ];
-      break;
-    case 'mall':
-      statements = [
-        `nwr["shop"~"^(mall|department_store|shopping_centre)$"]${around};`,
-      ];
-      break;
-    case 'hospital':
-      statements = [
-        `nwr["amenity"~"^(hospital|clinic|doctors|dentist|nursing_home)$"]${around};`,
-        `nwr["healthcare"]${around};`,
-      ];
-      break;
-    case 'school':
-      statements = [`nwr["amenity"~"^(school|kindergarten)$"]${around};`];
-      break;
-    case 'college':
-      statements = [`nwr["amenity"~"^(college|university)$"]${around};`];
-      break;
-    case 'railway':
-      statements = [
-        `nwr["railway"~"^(station|halt)$"]${around};`,
-        `nwr["public_transport"="station"]["train"="yes"]${around};`,
-      ];
-      break;
-    case 'airport':
-      statements = [`nwr["aeroway"~"^(aerodrome|terminal)$"]${around};`];
-      break;
-    case 'temple':
-      statements = [`nwr["amenity"="place_of_worship"]${around};`];
-      break;
-    case 'other':
-      statements = [
-        `nwr["amenity"~"^(bank|atm|fuel|post_office)$"]${around};`,
-        `nwr["shop"~"^(clothes|books|hardware|hairdresser|beauty|jewelry|optician|stationery|shoes)$"]${around};`,
-      ];
-      break;
-    case 'all':
-    default:
-      statements = [
-        `nwr["amenity"~"^(restaurant|cafe|fast_food|pharmacy|hospital|clinic|school|college|university|place_of_worship|bank|fuel)$"]${around};`,
-        `nwr["shop"~"^(supermarket|convenience|grocery|mobile_phone|electronics|mall|department_store|bakery|clothes|books|hardware)$"]${around};`,
-        `nwr["railway"~"^(station|halt)$"]${around};`,
-        `nwr["aeroway"="aerodrome"]${around};`,
-      ];
-      break;
-  }
-
-  return `[out:json][timeout:12];(${statements.join('')});out center tags 60;`;
 }
 
-function mapOsmTagsToCategory(
-  tags: Record<string, string>,
+function mapGoogleTypesToCategory(
+  types: string[],
+  primaryType: string | undefined,
   requestedCategory: BusinessCategoryId,
 ): Exclude<BusinessCategoryId, 'all'> {
-  const amenity = (tags.amenity || '').toLowerCase();
-  const shop = (tags.shop || '').toLowerCase();
-  const railway = (tags.railway || '').toLowerCase();
-  const aeroway = (tags.aeroway || '').toLowerCase();
-  const healthcare = (tags.healthcare || '').toLowerCase();
+  const allTypes = new Set([
+    ...(primaryType ? [primaryType] : []),
+    ...types,
+  ]);
 
-  if (aeroway === 'aerodrome' || aeroway === 'terminal') return 'airport';
-  if (railway === 'station' || railway === 'halt') return 'railway';
-  if (amenity === 'place_of_worship') return 'temple';
-  if (
-    amenity === 'hospital' ||
-    amenity === 'clinic' ||
-    amenity === 'doctors' ||
-    amenity === 'nursing_home' ||
-    Boolean(healthcare)
-  ) {
+  if (allTypes.has('airport') || allTypes.has('international_airport')) {
+    return 'airport';
+  }
+  if (allTypes.has('train_station') || allTypes.has('transit_station')) {
+    return 'railway';
+  }
+  if (allTypes.has('hindu_temple')) {
+    return 'temple';
+  }
+  if (allTypes.has('hospital') || allTypes.has('doctor')) {
     return 'hospital';
   }
-  if (amenity === 'college' || amenity === 'university') return 'college';
-  if (amenity === 'school' || amenity === 'kindergarten') return 'school';
-  if (amenity === 'pharmacy' || shop === 'chemist' || shop === 'medical_supply') {
-    return 'pharmacy';
+  if (allTypes.has('university')) {
+    return 'college';
   }
   if (
-    shop === 'mobile_phone' ||
-    shop === 'electronics' ||
-    shop === 'computer' ||
-    shop === 'telecommunication'
+    allTypes.has('school') ||
+    allTypes.has('primary_school') ||
+    allTypes.has('secondary_school')
   ) {
-    return 'mobile';
-  }
-  if (shop === 'mall' || shop === 'shopping_centre') return 'mall';
-  if (
-    shop === 'supermarket' ||
-    shop === 'convenience' ||
-    shop === 'greengrocer' ||
-    shop === 'grocery' ||
-    shop === 'general' ||
-    shop === 'department_store'
-  ) {
-    return 'grocery';
+    return 'school';
   }
   if (
-    amenity === 'cafe' ||
-    amenity === 'ice_cream' ||
-    amenity === 'juice_bar' ||
-    shop === 'bakery' ||
-    shop === 'coffee' ||
-    shop === 'pastry' ||
-    shop === 'tea' ||
-    shop === 'confectionery'
+    allTypes.has('restaurant') ||
+    allTypes.has('fast_food_restaurant') ||
+    allTypes.has('indian_restaurant') ||
+    allTypes.has('meal_takeaway')
   ) {
+    return 'restaurant';
+  }
+  if (allTypes.has('cafe') || allTypes.has('coffee_shop') || allTypes.has('bakery')) {
     return 'cafe';
   }
   if (
-    amenity === 'restaurant' ||
-    amenity === 'fast_food' ||
-    amenity === 'food_court' ||
-    amenity === 'dhaba'
+    allTypes.has('supermarket') ||
+    allTypes.has('grocery_store') ||
+    allTypes.has('convenience_store')
   ) {
-    return 'restaurant';
+    return 'grocery';
+  }
+  if (allTypes.has('cell_phone_store') || allTypes.has('electronics_store')) {
+    return 'mobile';
+  }
+  if (allTypes.has('pharmacy') || allTypes.has('drugstore')) {
+    return 'pharmacy';
+  }
+  if (allTypes.has('shopping_mall') || allTypes.has('department_store')) {
+    return 'mall';
   }
 
   return requestedCategory === 'all' ? 'other' : requestedCategory;
 }
 
-function buildOsmAddress(tags: Record<string, string>): string | null {
-  const full = tags['addr:full'];
-  if (full) return full;
-
-  const streetParts = [
-    tags['addr:housenumber'],
-    tags['addr:street'] || tags['addr:road'] || tags['addr:place'],
-  ].filter(Boolean);
-
-  const areaParts = [
-    tags['addr:suburb'] || tags['addr:neighbourhood'],
-    tags['addr:city'] || tags['addr:town'] || tags['addr:village'],
-    tags['addr:district'] || tags['addr:state'],
-    tags['addr:postcode'],
-  ].filter(Boolean);
-
-  const combined = [streetParts.join(' '), ...areaParts].filter(Boolean);
-  return combined.length > 0 ? combined.join(', ') : null;
-}
-
-function buildOsmOpeningStatus(tags: Record<string, string>): OpeningStatus {
-  const raw = tags.opening_hours?.trim();
-  if (!raw) {
+function buildOpeningStatus(place: GooglePlaceNew): OpeningStatus {
+  const hours = place.currentOpeningHours ?? place.regularOpeningHours;
+  if (!hours) {
     return {
       state: 'unknown',
       label: 'Not available',
@@ -267,56 +213,40 @@ function buildOsmOpeningStatus(tags: Record<string, string>): OpeningStatus {
     };
   }
 
-  if (/^24\/7$/i.test(raw)) {
+  const today = new Date().getDay(); // 0=Sun..6=Sat; Google weekdayDescriptions starts Monday (0)
+  const googleDayIdx = today === 0 ? 6 : today - 1;
+  const weekdayHours = hours.weekdayDescriptions ?? [];
+  const todayDesc = weekdayHours[googleDayIdx] ?? null;
+
+  if (hours.openNow === true) {
     return {
       state: 'open',
-      label: 'Open 24/7',
-      rawHours: '24/7',
-      weekdayHours: ['Open 24 hours daily'],
+      label: 'Open now',
+      rawHours: todayDesc,
+      weekdayHours,
+    };
+  }
+  if (hours.openNow === false) {
+    return {
+      state: 'closed',
+      label: 'Closed now',
+      rawHours: todayDesc,
+      weekdayHours,
     };
   }
 
   return {
     state: 'unknown',
-    label: 'Hours listed',
-    rawHours: raw,
-    weekdayHours: [raw],
+    label: todayDesc ? 'Hours listed' : 'Not available',
+    rawHours: todayDesc,
+    weekdayHours,
   };
 }
 
-function extractOsmPhotos(tags: Record<string, string>): PlacePhoto[] {
-  const photos: PlacePhoto[] = [];
-  const imageUrl = tags.image?.trim();
-  if (
-    imageUrl &&
-    (imageUrl.startsWith('https://') || imageUrl.startsWith('http://'))
-  ) {
-    photos.push({
-      name: imageUrl,
-      attribution: 'OpenStreetMap contributor',
-    });
-  }
-  const commons = tags.wikimedia_commons?.trim();
-  if (commons && commons.startsWith('File:')) {
-    photos.push({
-      name: commons,
-      attribution: 'Wikimedia Commons',
-    });
-  }
-  return photos;
-}
-
-function parseOptionalBooleanTag(value: string | undefined): string | null {
-  if (!value) return null;
-  if (value === 'yes' || value === 'designated') return 'Yes';
-  if (value === 'no') return 'No';
-  return value;
-}
-
-function buildDirectionsUrl(lat: number, lon: number): string {
+function buildDirectionsUrl(lat: number, lon: number, placeId: string): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
     `${lat},${lon}`,
-  )}`;
+  )}&destination_place_id=${encodeURIComponent(placeId)}`;
 }
 
 export async function fetchNearbyPlaces(params: {
@@ -328,8 +258,16 @@ export async function fetchNearbyPlaces(params: {
   signal?: AbortSignal;
 }): Promise<PlaceResult[]> {
   const { lat, lon, radiusMeters, categoryId, keyword, signal } = params;
+
+  if (!ENV_CONFIG.googleMapsApiKey) {
+    throw new ServiceRequestError(
+      'Google Maps API key is missing. Add VITE_GOOGLE_MAPS_API_KEY to .env.local and restart the dev server.',
+      'MISSING_KEY',
+    );
+  }
+
   const trimmedKeyword = keyword?.trim() || '';
-  const clampedRadius = Math.min(25000, Math.max(100, Math.round(radiusMeters)));
+  const clampedRadius = Math.min(50000, Math.max(100, Math.round(radiusMeters)));
   const cacheKey = `${lat.toFixed(4)}:${lon.toFixed(4)}:${clampedRadius}:${categoryId}:${trimmedKeyword.toLowerCase()}`;
 
   const cached = resultsCache.get(cacheKey);
@@ -337,162 +275,169 @@ export async function fetchNearbyPlaces(params: {
     return cached.places;
   }
 
-  const query = buildOverpassQuery(
-    lat,
-    lon,
-    clampedRadius,
-    categoryId,
-    trimmedKeyword,
-  );
-  const body = `data=${encodeURIComponent(query)}`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
 
-  let lastError: ServiceRequestError | null = null;
-  let elements: OverpassElement[] | null = null;
-
-  for (const endpoint of OVERPASS_ENDPOINTS) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 11000);
-    const onExternalAbort = () => controller.abort();
-    if (signal) {
-      if (signal.aborted) {
-        clearTimeout(timeoutId);
-        throw new DOMException('Aborted', 'AbortError');
-      }
-      signal.addEventListener('abort', onExternalAbort, { once: true });
+  const onExternalAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) {
+      clearTimeout(timeoutId);
+      throw new DOMException('Aborted', 'AbortError');
     }
+    signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
 
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-          Accept: 'application/json',
-        },
-        body,
-        signal: controller.signal,
-      });
+  try {
+    const endpoint = trimmedKeyword
+      ? 'https://places.googleapis.com/v1/places:searchText'
+      : 'https://places.googleapis.com/v1/places:searchNearby';
 
+    const categoryDef = getCategoryDef(categoryId);
+    const bodyPayload = trimmedKeyword
+      ? {
+          textQuery: trimmedKeyword,
+          maxResultCount: 20,
+          rankPreference: 'DISTANCE',
+          locationBias: {
+            circle: {
+              center: {
+                latitude: lat,
+                longitude: lon,
+              },
+              radius: clampedRadius,
+            },
+          },
+        }
+      : {
+          includedTypes: categoryDef.googlePlaceTypes,
+          maxResultCount: 20,
+          rankPreference: 'DISTANCE',
+          locationRestriction: {
+            circle: {
+              center: {
+                latitude: lat,
+                longitude: lon,
+              },
+              radius: clampedRadius,
+            },
+          },
+        };
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': ENV_CONFIG.googleMapsApiKey,
+        'X-Goog-FieldMask': PLACES_FIELD_MASK,
+      },
+      body: JSON.stringify(bodyPayload),
+      signal: controller.signal,
+    });
+
+    const data = (await response.json()) as GooglePlacesNearbyResponse;
+
+    if (!response.ok || data.error) {
+      const apiMsg = data.error?.message || `Places API returned HTTP ${response.status}.`;
+      if (response.status === 401 || response.status === 403) {
+        throw new ServiceRequestError(
+          `${apiMsg} Ensure Places API (New) is enabled and HTTP referrer restrictions allow this origin.`,
+          'AUTH',
+        );
+      }
       if (response.status === 429) {
-        lastError = new ServiceRequestError(
-          'OpenStreetMap Overpass service is busy right now. Please wait a moment and retry.',
+        throw new ServiceRequestError(
+          'Google Places API rate limit reached. Please wait a moment and try again.',
           'RATE_LIMIT',
         );
-        continue;
       }
-
-      if (!response.ok) {
-        lastError = new ServiceRequestError(
-          `OpenStreetMap Overpass returned HTTP ${response.status}.`,
-          'SERVER',
-        );
-        continue;
-      }
-
-      const data = (await response.json()) as OverpassResponse;
-      if (data.error) {
-        lastError = new ServiceRequestError(data.error, 'RATE_LIMIT');
-        continue;
-      }
-      if (data.remark && /timed out|memory/i.test(data.remark)) {
-        lastError = new ServiceRequestError(
-          'Overpass query timed out on server. Try a smaller radius.',
-          'TIMEOUT',
-        );
-        continue;
-      }
-
-      elements = data.elements ?? [];
-      break;
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        if (signal?.aborted) throw err;
-        lastError = new ServiceRequestError(
-          'OpenStreetMap places lookup timed out. Please retry or try a smaller radius.',
-          'TIMEOUT',
-        );
-      } else {
-        lastError = new ServiceRequestError(
-          'Unable to reach OpenStreetMap Overpass API. Check your connection and retry.',
-          'NETWORK',
-        );
-      }
-    } finally {
-      clearTimeout(timeoutId);
-      signal?.removeEventListener('abort', onExternalAbort);
+      throw new ServiceRequestError(apiMsg, 'SERVER');
     }
-  }
 
-  if (elements === null) {
-    throw (
-      lastError ??
-      new ServiceRequestError(
-        'OpenStreetMap Overpass service could not return listings. Please retry.',
-        'SERVER',
-      )
+    const rawPlaces = data.places ?? [];
+    const places: PlaceResult[] = rawPlaces
+      .filter((item) => item.location && item.displayName?.text)
+      .map((item) => {
+        const pLat = item.location!.latitude;
+        const pLon = item.location!.longitude;
+        const mappedCat = mapGoogleTypesToCategory(
+          item.types ?? [],
+          item.primaryType,
+          categoryId,
+        );
+        const catDef = getCategoryDef(mappedCat);
+        const rawTag =
+          item.primaryTypeDisplayName?.text ||
+          item.primaryType?.replace(/_/g, ' ') ||
+          catDef.shortLabel;
+
+        const photos: PlacePhoto[] = (item.photos ?? [])
+          .filter((ph) => Boolean(ph.name))
+          .slice(0, 6)
+          .map((ph) => ({
+            name: ph.name,
+            widthPx: ph.widthPx,
+            heightPx: ph.heightPx,
+            attribution: ph.authorAttributions?.[0]?.displayName ?? null,
+          }));
+
+        return {
+          id: item.id,
+          name: item.displayName!.text!,
+          isUnnamed: false,
+          categoryId: mappedCat,
+          categoryLabel: catDef.label,
+          rawCategoryTag: rawTag,
+          lat: pLat,
+          lon: pLon,
+          distanceMeters: calculateDistanceMeters(lat, lon, pLat, pLon),
+          address: item.formattedAddress ?? null,
+          openingStatus: buildOpeningStatus(item),
+          rating: typeof item.rating === 'number' ? item.rating.toFixed(1) : null,
+          ratingCount:
+            typeof item.userRatingCount === 'number'
+              ? item.userRatingCount
+              : null,
+          phone: item.nationalPhoneNumber ?? null,
+          website: item.websiteUri ?? null,
+          photos,
+          established: null,
+          cuisine: null,
+          brand: null,
+          wheelchair: null,
+          takeaway: null,
+          delivery: null,
+          sourceUrl:
+            item.googleMapsUri ||
+            `https://www.google.com/maps/place/?q=place_id:${encodeURIComponent(item.id)}`,
+          googleMapsUrl: buildDirectionsUrl(pLat, pLon, item.id),
+        };
+      });
+
+    places.sort((a, b) => a.distanceMeters - b.distanceMeters);
+    resultsCache.set(cacheKey, { timestamp: Date.now(), places });
+    return places;
+  } catch (err) {
+    if (err instanceof ServiceRequestError) throw err;
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      if (signal?.aborted) throw err;
+      throw new ServiceRequestError(
+        'Nearby business search timed out. Please retry or adjust the radius.',
+        'TIMEOUT',
+      );
+    }
+    throw new ServiceRequestError(
+      'Unable to connect to Google Places API (New). Check your internet connection.',
+      'NETWORK',
     );
+  } finally {
+    clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', onExternalAbort);
   }
-
-  const seenIds = new Set<string>();
-  const places: PlaceResult[] = [];
-
-  for (const el of elements) {
-    const tags = el.tags ?? {};
-    const name = (tags.name || tags['name:en'] || tags.brand || '').trim();
-    const elLat = el.lat ?? el.center?.lat;
-    const elLon = el.lon ?? el.center?.lon;
-    if (!name || elLat === undefined || elLon === undefined) continue;
-
-    const uid = `osm-${el.type}-${el.id}`;
-    if (seenIds.has(uid)) continue;
-    seenIds.add(uid);
-
-    const mappedCat = mapOsmTagsToCategory(tags, categoryId);
-    const catDef = getCategoryDef(mappedCat);
-    const rawTag = (
-      tags.amenity ||
-      tags.shop ||
-      tags.healthcare ||
-      tags.railway ||
-      tags.aeroway ||
-      catDef.shortLabel
-    ).replace(/_/g, ' ');
-
-    places.push({
-      id: uid,
-      name,
-      isUnnamed: false,
-      categoryId: mappedCat,
-      categoryLabel: catDef.label,
-      rawCategoryTag: rawTag,
-      lat: elLat,
-      lon: elLon,
-      distanceMeters: calculateDistanceMeters(lat, lon, elLat, elLon),
-      address: buildOsmAddress(tags),
-      openingStatus: buildOsmOpeningStatus(tags),
-      rating: null,
-      ratingCount: null,
-      phone: tags.phone || tags['contact:phone'] || tags['contact:mobile'] || null,
-      website: tags.website || tags['contact:website'] || null,
-      photos: extractOsmPhotos(tags),
-      established: tags.start_date || null,
-      cuisine: tags.cuisine ? tags.cuisine.replace(/;/g, ', ') : null,
-      brand: tags.brand || null,
-      wheelchair: parseOptionalBooleanTag(tags.wheelchair),
-      takeaway: parseOptionalBooleanTag(tags.takeaway),
-      delivery: parseOptionalBooleanTag(tags.delivery),
-      sourceUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`,
-      googleMapsUrl: buildDirectionsUrl(elLat, elLon),
-    });
-  }
-
-  places.sort((a, b) => a.distanceMeters - b.distanceMeters);
-  resultsCache.set(cacheKey, { timestamp: Date.now(), places });
-  return places;
 }
 
 /**
- * Fetches optional driving travel time via the keyless public OSRM router.
- * Returns null gracefully if unavailable.
+ * Fetches real driving travel time for a single opened business detail view
+ * via Google Maps DistanceMatrixService. Returns null gracefully if unavailable.
  */
 export async function fetchDrivingTravelTime(
   originLat: number,
@@ -505,39 +450,44 @@ export async function fetchDrivingTravelTime(
     return travelCache.get(key) ?? null;
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  if (
+    distanceMatrixUnavailable ||
+    typeof window === 'undefined' ||
+    !window.google?.maps?.DistanceMatrixService
+  ) {
+    return null;
+  }
+
   try {
-    const url = `https://router.project-osrm.org/route/v1/driving/${originLon},${originLat};${destLon},${destLat}?overview=false`;
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) {
-      travelCache.set(key, null);
-      return null;
-    }
-    const data = (await res.json()) as {
-      code?: string;
-      routes?: Array<{ duration?: number; distance?: number }>;
-    };
-    const route = data.routes?.[0];
-    if (data.code !== 'Ok' || !route?.duration) {
+    const service = new window.google.maps.DistanceMatrixService();
+    const response = await service.getDistanceMatrix({
+      origins: [{ lat: originLat, lng: originLon }],
+      destinations: [{ lat: destLat, lng: destLon }],
+      travelMode: window.google.maps.TravelMode.DRIVING,
+    });
+
+    const element = response.rows?.[0]?.elements?.[0];
+    if (!element || element.status !== 'OK' || !element.duration?.value) {
       travelCache.set(key, null);
       return null;
     }
 
     const info: DrivingTravelInfo = {
-      durationText: formatTravelDuration(route.duration),
-      roadDistanceText: route.distance
-        ? route.distance < 1000
-          ? `${Math.round(route.distance)} m`
-          : `${Number((route.distance / 1000).toFixed(1))} km`
+      durationText: formatTravelDuration(element.duration.value),
+      roadDistanceText: element.distance?.value
+        ? element.distance.value < 1000
+          ? `${Math.round(element.distance.value)} m`
+          : `${Number((element.distance.value / 1000).toFixed(1))} km`
         : null,
     };
     travelCache.set(key, info);
     return info;
-  } catch {
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/REQUEST_DENIED|LegacyApiNotActivated|not enabled/i.test(msg)) {
+      distanceMatrixUnavailable = true;
+    }
     travelCache.set(key, null);
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }

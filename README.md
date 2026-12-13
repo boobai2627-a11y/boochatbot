@@ -82,8 +82,34 @@ Never commit `.env.local` or `.env` to version control.
 
 ---
 
-## Billing, Cost Control & API Key Security
+## `.env.local` Setup (Google Maps & Firebase)
 
-- **Billing Required:** Google Maps Platform APIs require an active billing account in Google Cloud; charges may apply above free monthly usage caps.
-- **Restrict Your Google Maps Key:** Restrict by HTTP referrer (`http://localhost:5173/*` and your deployed URL) and limit API access to **Maps JavaScript API**, **Geocoding API**, and **Places API (New)**.
-- **Quotas & Budgets:** Set daily quotas and billing budget alerts in Google Cloud Console.
+Create `nearme-ai/.env.local` from `.env.example` (never commit `.env.local` or share keys in screenshots/chat):
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+Add your Google Maps Platform API key in `.env.local`:
+
+```env
+VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
+```
+
+Enable these APIs on your Google Cloud project:
+- **Maps JavaScript API** (interactive map, markers, zoom/pan)
+- **Places API (New)** (nearby business listings & details)
+- **Geocoding API** (town, district, landmark, and 6-digit Indian PIN-code lookup)
+
+After editing `.env.local`, restart `npm run dev` so Vite picks up the updated environment variables.
+
+---
+
+## Billing, Cost Control, Quotas & Accessibility
+
+- **Billing Is Required (Not Always Free):** Google Maps Platform APIs require an active Google Cloud Billing account. Usage is not permanently free—charges may apply above applicable monthly free usage caps.
+- **Keep API Usage Low:** NearMe AI requests only the specific Places `X-Goog-FieldMask` fields displayed in the UI (`id`, `displayName`, `formattedAddress`, `location`, `types`, `primaryType`, `primaryTypeDisplayName`, `rating`, `userRatingCount`, `currentOpeningHours`, `nationalPhoneNumber`, `websiteUri`, `googleMapsUri`, `photos`), caches identical geocoding/place queries locally, and avoids extra Place Details calls on card clicks.
+- **Restrict Your Key:** In **Google Cloud Console → Credentials → API Key**, set **Application restrictions** to **Websites (HTTP referrers)** (`http://localhost:5173/*` and your production domain) and **API restrictions** exclusively to **Maps JavaScript API**, **Places API (New)**, and **Geocoding API**.
+- **Set Quotas & Monitor Budgets:** In **Google Cloud Console → APIs & Services → Quotas & System Limits**, set daily per-API request caps, and configure monthly budget alerts under **Billing → Budgets & alerts**.
+- **Accessibility:** Search inputs, category tabs, map controls (`+`, `-`, Compass `N`, `Re-center`, `View in 3D`), and the scrollable results list are keyboard accessible with descriptive `aria-label` attributes so every place can be explored without relying solely on map pointer interaction.
+- **Data Limitations:** NearMe AI never fabricates places, ratings, opening hours, menus, prices, or offers; unavailable fields are labeled `"Not available"`.
